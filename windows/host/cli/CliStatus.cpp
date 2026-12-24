@@ -77,7 +77,7 @@ int emitStatus(const JsonDoc& statusDoc, bool includePeers) {
         if (directEnabled && !directErr.empty()) {
             actions.push_back(directErr);
         } else {
-            actions.push_back(netErr.empty() ? "Connect Tailscale and enable HTTPS on your tailnet." : netErr);
+            actions.push_back(netErr.empty() ? "Connect NetBird to continue." : netErr);
         }
     }
     if (!displays.isArray() || displays.size() == 0) {

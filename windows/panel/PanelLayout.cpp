@@ -87,9 +87,10 @@ bool isTailscaleHttpsRequired() {
 bool isTailscaleUnexpectedError() {
     if (!model.url.empty() || model.networkError.empty() || isTailscaleHttpsRequired())
         return false;
-    return model.networkError != L"Install Tailscale for Windows" &&
-           model.networkError != L"Connect to Tailscale" &&
-           model.networkError != L"Tailscale is reconnecting...";
+    return model.networkError != L"Install NetBird for Windows" &&
+           model.networkError != L"Connect to NetBird" &&
+           model.networkError != L"NetBird is reconnecting..." &&
+           model.networkError != L"NetBird IPv4 unavailable";
 }
 
 float desiredCardHeight() {

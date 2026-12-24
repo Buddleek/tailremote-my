@@ -29,14 +29,14 @@ extension AppLanguage {
         "devices.errorTitle": "Could not load devices",
         "update.checkFailedTitle": "Update check failed",
         "alert.openFailed": "Could not open {name}",
-        "alert.checkTailscale": "Check that both devices are connected to Tailscale.",
+        "alert.checkTailscale": "Check that both devices are connected to NetBird.",
         "alert.launchAtLoginFailed": "Could not update Launch at Login",
         "alert.remoteUnlockFailed": "Could not update Remote Unlock",
         "alert.launchAtLoginSummary": "macOS could not update the login item for TailRemote.",
         "alert.remoteUnlockSummary": "macOS could not update the Remote Unlock background service.",
         "alert.loginItemRequiresApproval": "Enable TailRemote under Allow in the Background (or Background App Activity) in System Settings → General → Login Items & Extensions, then try again.",
         "ai.directFailed": "Direct network couldn’t start on this port.",
-        "ai.tailscaleFailed": "Tailscale connection hit an unexpected issue.",
+        "ai.tailscaleFailed": "NetBird connection hit an unexpected issue.",
         "tailscale.tunRequired": "Tailscale requires TUN mode (userspace unsupported).",
         "ai.updateFailed": "Couldn’t complete the update.",
     ]
@@ -123,7 +123,7 @@ extension AppLanguage {
         {name} · Controlling this Mac
         {name} · Unavailable
         Open TailRemote…
-        Connect to Tailscale
+        Connect to NetBird
         Check for Updates…
         Update Available (v{version})…
         Quit TailRemote
@@ -140,7 +140,7 @@ extension AppLanguage {
         Granted
         Share This Mac
         Scan with your phone, or copy the link
-        Connecting to Tailscale…
+        Connecting to NetBird…
         Copied
         Copy Link
         Enable HTTPS Certificates in Tailscale Admin
@@ -195,7 +195,7 @@ extension AppLanguage {
         {name} · 正在控制此 Mac
         {name} · 不可用
         打开 TailRemote…
-        连接 Tailscale
+        连接 NetBird
         检查更新…
         发现新版本 (v{version})…
         退出 TailRemote
@@ -212,7 +212,7 @@ extension AppLanguage {
         已授权
         共享此 Mac
         用手机扫码，或复制链接
-        正在连接 Tailscale…
+        正在连接 NetBird…
         已复制
         复制链接
         请在 Tailscale 控制台开启 HTTPS 证书
@@ -267,7 +267,7 @@ extension AppLanguage {
         {name} · 正在控制此 Mac
         {name} · 無法使用
         開啟 TailRemote…
-        連線至 Tailscale
+        連線至 NetBird
         檢查更新…
         有新版本可用 (v{version})…
         結束 TailRemote
@@ -284,7 +284,7 @@ extension AppLanguage {
         已授權
         分享此 Mac
         用手機掃描 QR 碼，或複製連結
-        正在連線至 Tailscale…
+        正在連線至 NetBird…
         已複製
         複製連結
         請在 Tailscale 管理主控台開啟 HTTPS 憑證
@@ -339,7 +339,7 @@ extension AppLanguage {
         {name} · この Mac を操作中
         {name} · 利用不可
         TailRemote を開く…
-        Tailscale に接続
+        NetBird に接続
         アップデートを確認…
         アップデートあり (v{version})…
         TailRemote を終了
@@ -356,7 +356,7 @@ extension AppLanguage {
         許可済み
         この Mac を共有
         スマホでスキャンするか、リンクをコピー
-        Tailscale に接続中…
+        NetBird に接続中…
         コピー済み
         リンクをコピー
         Tailscale 管理画面で HTTPS 証明書を有効にしてください
@@ -411,7 +411,7 @@ extension AppLanguage {
         {name} · 이 Mac 제어 중
         {name} · 사용 불가
         TailRemote 열기…
-        Tailscale 연결
+        NetBird 연결
         업데이트 확인…
         업데이트 가능 (v{version})…
         TailRemote 종료
@@ -428,7 +428,7 @@ extension AppLanguage {
         허용됨
         이 Mac 공유
         휴대폰으로 스캔하거나 링크 복사
-        Tailscale에 연결 중…
+        NetBird에 연결 중…
         복사됨
         링크 복사
         Tailscale 관리 콘솔에서 HTTPS 인증서를 활성화하세요
@@ -483,7 +483,7 @@ extension AppLanguage {
         {name} · Steuert diesen Mac
         {name} · Nicht verfügbar
         TailRemote öffnen…
-        Mit Tailscale verbinden
+        Mit NetBird verbinden
         Nach Updates suchen…
         Update verfügbar (v{version})…
         TailRemote beenden
@@ -500,7 +500,7 @@ extension AppLanguage {
         Erlaubt
         Diesen Mac teilen
         Mit dem Handy scannen oder Link kopieren
-        Verbindung zu Tailscale…
+        Verbindung zu NetBird…
         Kopiert
         Link kopieren
         HTTPS-Zertifikate in der Tailscale-Konsole aktivieren
@@ -555,7 +555,7 @@ extension AppLanguage {
         {name} · Contrôle ce Mac
         {name} · Indisponible
         Ouvrir TailRemote…
-        Se connecter à Tailscale
+        Se connecter à NetBird
         Rechercher des mises à jour…
         Mise à jour disponible (v{version})…
         Quitter TailRemote
@@ -572,7 +572,7 @@ extension AppLanguage {
         Autorisé
         Partager ce Mac
         Scannez avec votre téléphone ou copiez le lien
-        Connexion à Tailscale…
+        Connexion à NetBird…
         Copié
         Copier le lien
         Activez les certificats HTTPS dans la console Tailscale
@@ -627,7 +627,7 @@ extension AppLanguage {
         {name} · Controlando este Mac
         {name} · No disponible
         Abrir TailRemote…
-        Conectar a Tailscale
+        Conectar a NetBird
         Buscar actualizaciones…
         Actualización disponible (v{version})…
         Salir de TailRemote
@@ -644,7 +644,7 @@ extension AppLanguage {
         Permitido
         Compartir este Mac
         Escanea con tu teléfono o copia el enlace
-        Conectando a Tailscale…
+        Conectando a NetBird…
         Copiado
         Copiar enlace
         Activa los certificados HTTPS en la consola de Tailscale
@@ -699,7 +699,7 @@ extension AppLanguage {
         {name} · Controlando este Mac
         {name} · Indisponível
         Abrir TailRemote…
-        Conectar ao Tailscale
+        Conectar ao NetBird
         Verificar atualizações…
         Atualização disponível (v{version})…
         Encerrar TailRemote
@@ -716,7 +716,7 @@ extension AppLanguage {
         Permitido
         Compartilhar este Mac
         Escaneie com seu celular ou copie o link
-        Conectando ao Tailscale…
+        Conectando ao NetBird…
         Copiado
         Copiar link
         Ative os certificados HTTPS no console do Tailscale

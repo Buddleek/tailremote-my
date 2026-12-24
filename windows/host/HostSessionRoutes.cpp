@@ -174,7 +174,7 @@ void registerSessionRoutes(http::Server& srv, bool isDirect, HostState& state) {
                 if (ip.empty()) return replyError(res, "No active IPv4 interface available for Direct Network.", 500);
             } else {
                 ip = net.ip;
-                if (ip.empty()) return replyError(res, "No Tailscale IPv4 address", 400);
+                if (ip.empty()) return replyError(res, "No NetBird IPv4 address", 400);
                 if (!test) {
                     for (const auto& peer : net.peers) for (const auto& address : peer.ips)
                         if (address == owner) dns = peer.dns;

@@ -547,7 +547,7 @@ void activate(int id) {
             std::wstring st = L"reachable=" + std::wstring(model.reachable ? L"true" : L"false") +
                               L", directEnabled=" + std::wstring(model.directEnabled ? L"true" : L"false") +
                               L", directPort=" + std::to_wstring(model.directPort);
-            copyAiPrompt(L"Tailscale host setup", model.networkError, st, 12);
+            copyAiPrompt(L"NetBird host setup", model.networkError, st, 12);
         }
         return;
     }

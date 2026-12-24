@@ -73,11 +73,10 @@ enum AITroubleshoot {
     }
 
     /// Returns true for simple prerequisite prompts that have clear user actions
-    /// (install/login Tailscale, or enable HTTPS in Admin Console).
+    /// (install/login NetBird).
     static func isSimpleTailscalePrerequisite(_ error: String) -> Bool {
-        error.contains("login.tailscale.com/admin/dns")
-            || error == "Connect Tailscale to continue."
-            || error == "Connect to Tailscale."
+        error == "Connect NetBird to continue."
+            || error == "Connect to NetBird."
             || error == TSAccess.AccessError.reconnecting.errorDescription
     }
 }

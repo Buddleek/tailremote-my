@@ -262,7 +262,7 @@ bool Session::answer(const std::string& offer, const std::string& ip, bool audio
     }
     if (ip.empty()) {
         errOut = direct ? "No local network interface IP available"
-                        : "No Tailscale IPv4 address available";
+                        : "No NetBird IPv4 address available";
         return false;
     }
 

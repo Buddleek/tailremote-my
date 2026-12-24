@@ -29,9 +29,9 @@ function sha256File(filePath) {
 const args = parseArgs(process.argv);
 const version = String(args.version || '').replace(/^v/, '');
 const tag = args.tag || `v${version}`;
-const repo = args.repo || process.env.GITHUB_REPOSITORY || 'tailremote/tailremote';
+const repo = args.repo || process.env.GITHUB_REPOSITORY || 'Buddleek/tailremote-my';
 const artifactsDir = args['artifacts-dir'] || 'release-artifacts';
-const r2Base = (args['r2-base'] || 'https://dl.tailremote.com/releases').replace(/\/+$/, '');
+const r2Base = (args['r2-base'] || '').replace(/\/+$/, '');
 const outputPath = args.output || 'latest.json';
 const notes = (typeof args.notes === 'string' && args.notes.trim()) ||
   (typeof args['notes-file'] === 'string' && existsSync(args['notes-file'])
@@ -66,7 +66,7 @@ for (const [platformKey, match] of matchers) {
     version,
     urls: [
       `https://github.com/${repo}/releases/download/${tag}/${filename}`,
-      `${r2Base}/${tag}/${filename}`,
+      ...(r2Base ? [`${r2Base}/${tag}/${filename}`] : []),
     ],
     sha256: sha256File(fullPath),
   };

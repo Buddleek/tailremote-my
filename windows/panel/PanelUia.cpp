@@ -55,7 +55,7 @@ std::wstring automationIdFor(int id) {
 
 std::wstring nameFor(int id) {
     switch (id) {
-    case TabTailscale: return L"Tailscale";
+    case TabTailscale: return L"NetBird";
     case TabDirect:    return L"LAN / VPN";
     case WinMinBtn:    return L"Minimize";
     case WinCloseBtn:  return L"Close";

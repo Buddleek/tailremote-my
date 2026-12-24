@@ -87,7 +87,7 @@ bool tailscale(std::wstring args, std::string& output, std::string& err, Tailnet
     SECURITY_ATTRIBUTES sa{sizeof(sa), nullptr, TRUE};
     Handle reader, writer;
     if (!CreatePipe(&reader.h, &writer.h, &sa, 0))
-        return fail(TailnetErrKind::Fatal, "Cannot create Tailscale pipe");
+        return fail(TailnetErrKind::Fatal, "Cannot create NetBird pipe");
     SetHandleInformation(reader.h, HANDLE_FLAG_INHERIT, 0);
     STARTUPINFOW si{sizeof(si)};
     si.dwFlags = STARTF_USESTDHANDLES;

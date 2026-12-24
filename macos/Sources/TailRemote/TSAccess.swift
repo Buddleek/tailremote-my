@@ -33,8 +33,8 @@ struct TSAccess: Sendable {
             self.preservesRemoteOrigin = preservesRemoteOrigin
         }
 
-        static let reconnecting = AccessError("Tailscale is reconnecting...", isTransient: true, preservesRemoteOrigin: true)
-        static let reconnectingUnconfigured = AccessError("Tailscale is reconnecting...", isTransient: true, preservesRemoteOrigin: false)
+        static let reconnecting = AccessError("NetBird is reconnecting...", isTransient: true, preservesRemoteOrigin: true)
+        static let reconnectingUnconfigured = AccessError("NetBird is reconnecting...", isTransient: true, preservesRemoteOrigin: false)
         static let tunRequired = AccessError(
             "Tailscale userspace networking (TUN=false) is not supported. Enable Tailscale TUN mode (or use Tailscale.app), or use Direct Network."
         )
@@ -86,7 +86,7 @@ struct TSAccess: Sendable {
                    let accessError = retryError as? AccessError,
                    accessError.preservesRemoteOrigin {
                     throw AccessError(
-                        accessError.errorDescription ?? "Tailscale is reconnecting...",
+                        accessError.errorDescription ?? "NetBird is reconnecting...",
                         isTransient: accessError.isTransient,
                         preservesRemoteOrigin: false
                     )
@@ -299,7 +299,7 @@ struct TSAccess: Sendable {
                 return path
             }
         }
-        throw AccessError("Connect Tailscale to continue.")
+        throw AccessError("Connect NetBird to continue.")
     }
 
     static func cachedExecutable(candidates: [String] = defaultCandidatePaths) throws -> String {
@@ -355,7 +355,7 @@ struct TSAccess: Sendable {
     static func linkSync(from clientIP: String?) throws -> Link {
         let state = try status(executable())
         guard let own = state.Self, let ips = own.TailscaleIPs, !ips.isEmpty else {
-            throw AccessError("Tailscale address unavailable.")
+            throw AccessError("NetBird address unavailable.")
         }
         guard let clientIP, own.TailscaleIPs?.contains(clientIP) != true else {
             throw PlatformError("This is your own Mac. Choose another desktop from the TailRemote menu.", status: 409)

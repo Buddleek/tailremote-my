@@ -306,7 +306,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             host.access = nil
             host.networkError = error.localizedDescription
             if logErrors {
-                NSLog("TailRemote Tailscale: %@", error.localizedDescription)
+                NSLog("TailRemote NetBird: %@", error.localizedDescription)
             }
         }
         mainWindow?.model.refreshLocal()
@@ -623,7 +623,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
                 summary: AppLanguage.t("alert.checkTailscale"),
                 context: "Open remote desktop (\(fallbackTitle))",
                 rawError: error.localizedDescription,
-                status: "peer=\(fallbackTitle), tailscaleConnected=\(self.host.access != nil), networkError=\(self.host.networkError ?? "none")"
+                status: "peer=\(fallbackTitle), netbirdConnected=\(self.host.access != nil), networkError=\(self.host.networkError ?? "none")"
             )
         }
         TSAccess.peers { [weak self] result in

@@ -530,16 +530,16 @@ final class HubViewModel {
         switch target {
         case .tailscale:
             guard let err = networkError else { return }
-            let status = "tailscaleURL=\(remoteURL ?? "none"), directEnabled=\(directEnabled), directPort=\(directPort)"
-            AITroubleshoot.copyPrompt(context: "Tailscale host setup", error: err, status: status)
+            let status = "netbirdURL=\(remoteURL ?? "none"), directEnabled=\(directEnabled), directPort=\(directPort)"
+            AITroubleshoot.copyPrompt(context: "NetBird host setup", error: err, status: status)
         case .direct:
             guard let err = directError else { return }
             let status = "enabled=\(directEnabled), port=\(directPort), interfaces=\(directInterfaces.count)"
             AITroubleshoot.copyPrompt(context: "Direct Network (port \(directPort))", error: err, status: status)
         case .discovery:
             guard let err = discoveryError else { return }
-            let status = "tailscaleURL=\(remoteURL ?? "none"), directEnabled=\(directEnabled)"
-            AITroubleshoot.copyPrompt(context: "Tailscale peer discovery", error: err, status: status)
+            let status = "netbirdURL=\(remoteURL ?? "none"), directEnabled=\(directEnabled)"
+            AITroubleshoot.copyPrompt(context: "NetBird peer discovery", error: err, status: status)
         }
         aiCopiedTarget = target
         aiCopyResetWork?.cancel()
