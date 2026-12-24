@@ -113,6 +113,30 @@ struct TSAccess: Sendable {
         let Relay: String?
         let LastSeen: String?
 
+        init(
+            ID: String,
+            HostName: String?,
+            DNSName: String,
+            OS: String,
+            Online: Bool,
+            Active: Bool?,
+            TailscaleIPs: [String]?,
+            CurAddr: String?,
+            Relay: String?,
+            LastSeen: String?
+        ) {
+            self.ID = ID
+            self.HostName = HostName
+            self.DNSName = DNSName
+            self.OS = OS
+            self.Online = Online
+            self.Active = Active
+            self.TailscaleIPs = TailscaleIPs
+            self.CurAddr = CurAddr
+            self.Relay = Relay
+            self.LastSeen = LastSeen
+        }
+
         init?(dictionary dict: [String: Any]) {
             guard let id = dict["ID"] as? String,
                   let dns = dict["DNSName"] as? String else { return nil }
@@ -295,7 +319,7 @@ struct TSAccess: Sendable {
     static func resolveExecutable(candidates: [String] = defaultCandidatePaths) throws -> String {
         for path in candidates where FileManager.default.isExecutableFile(atPath: path) {
             guard isTrustedExecutable(at: path) else { continue }
-            if (try? run(path, ["--version"])) != nil {
+            if (try? run(path, ["version"])) != nil {
                 return path
             }
         }

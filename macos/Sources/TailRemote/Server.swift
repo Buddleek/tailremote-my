@@ -312,7 +312,7 @@ actor HostHTTPServer {
 
     // MARK: - NetBird Direct Listener
 
-    func configureNetBird(ip: String?, port: UInt16 = TSAccess.remotePort, allowedPeers: Set<String>) async throws {
+    func configureNetBird(ip: String?, port: UInt16 = UInt16(TSAccess.remotePort), allowedPeers: Set<String>) async throws {
         meshGeneration &+= 1
         let gen = meshGeneration
         guard let ip, !ip.isEmpty else {

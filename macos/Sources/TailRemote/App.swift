@@ -290,7 +290,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             do {
                 try await server.configureNetBird(ip: selfIP, allowedPeers: peerIPs)
             } catch {
-                await server.configureNetBird(ip: nil, allowedPeers: [])
+                try? await server.configureNetBird(ip: nil, allowedPeers: [])
                 NSLog("TailRemote NetBird listener: %@", error.localizedDescription)
             }
         } catch is CancellationError {
@@ -302,7 +302,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             } else {
                 await server.setRemoteURL(nil)
             }
-            await server.configureNetBird(ip: nil, allowedPeers: [])
+            try? await server.configureNetBird(ip: nil, allowedPeers: [])
             host.access = nil
             host.networkError = error.localizedDescription
             if logErrors {
