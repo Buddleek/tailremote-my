@@ -548,7 +548,7 @@ bool Transfer::createUploadEntry(bool isDirectory, const std::string& rawFilenam
     }
 
     std::wstring baseDir;
-    if (destination == "folder") {
+    if (destination == "folder" || destination == "browse") {
         // Validation runs after SessionUserImpersonation below.
     } else if (destination == "desktop") {
         if (!knownFolder(FOLDERID_Desktop, baseDir, err)) {
@@ -574,7 +574,11 @@ bool Transfer::createUploadEntry(bool isDirectory, const std::string& rawFilenam
         return false;
     }
     std::wstring acquiredLeaseKey;
-    if (destination == "folder") {
+    if (destination == "browse") {
+        if (!validateBrowseDestination(rawDestinationPath, baseDir, err, httpStatus)) {
+            return false;
+        }
+    } else if (destination == "folder") {
         if (!validateFolderDestination(rawDestinationPath, baseDir, err, httpStatus,
                                        /*acquireLease=*/!isDirectory, &acquiredLeaseKey)) {
             return false;

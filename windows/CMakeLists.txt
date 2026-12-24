@@ -141,6 +141,7 @@ add_library(host STATIC
   host/cli/CliStatus.cpp
   host/cli/CliService.cpp
   host/transfer/Transfer.cpp
+  host/transfer/TransferBrowse.cpp
   host/transfer/TransferClipboard.cpp
   host/transfer/TransferClipboardBridge.cpp
   host/DirectNetwork.cpp

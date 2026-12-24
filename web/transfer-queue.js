@@ -69,7 +69,7 @@ function sendUploadXhr({ file, isDir = false, name = '', relPath, destination, d
     if (relPath) xhr.setRequestHeader('X-Relative-Path', encodeURIComponent(relPath));
     if (transferId) xhr.setRequestHeader('X-Transfer-Id', transferId);
     xhr.setRequestHeader('X-Destination', destination);
-    if (destination === 'folder' && destPath) {
+    if ((destination === 'folder' || destination === 'browse') && destPath) {
       xhr.setRequestHeader('X-Destination-Path', encodeURIComponent(destPath));
     }
     xhr.upload.onprogress = (e) => {
@@ -171,14 +171,14 @@ export function createTransferQueue(showTransferToast, commitDroppedFiles) {
   }
 
   function destinationBadgeLabel(job) {
-    if (job.destination === 'folder' && job.targetLabel) return job.targetLabel;
+    if ((job.destination === 'folder' || job.destination === 'browse') && job.targetLabel) return job.targetLabel;
     if (job.destination === 'desktop') return t('drop.desktop.title');
     if (job.destination === 'clipboard') return job.autoPaste?.appLabel || t('drop.clipboard.title');
     return t('drop.downloads.title');
   }
 
   function destinationDoneLabel(job) {
-    if (job.destination === 'folder' && job.targetLabel) return t('transfer.savedToFolder', { name: job.targetLabel });
+    if ((job.destination === 'folder' || job.destination === 'browse') && job.targetLabel) return t('transfer.savedToFolder', { name: job.targetLabel });
     if (job.destination === 'desktop') return t('transfer.savedToDesktop');
     if (job.destination === 'clipboard') return t('transfer.copiedToClipboard');
     return t('transfer.savedToDownloads');
@@ -213,7 +213,7 @@ export function createTransferQueue(showTransferToast, commitDroppedFiles) {
 
   function toastDoneMessage(job) {
     const summary = jobSummaryName(job);
-    if (job.destination === 'folder' && job.targetLabel) {
+    if ((job.destination === 'folder' || job.destination === 'browse') && job.targetLabel) {
       return t('transfer.toastSavedFolder', { name: job.targetLabel, summary });
     }
     if (job.destination === 'desktop') return t('transfer.toastSavedDesktop', { summary });
@@ -445,6 +445,7 @@ export function createTransferQueue(showTransferToast, commitDroppedFiles) {
     job.status = 'done';
     job.uploadedBytes = job.totalBytes;
     job.etaSec = 0;
+    try { job.onComplete?.(); } catch {}
 
     if (!job.showInQueue) {
       removeJob(job);
@@ -539,7 +540,7 @@ export function createTransferQueue(showTransferToast, commitDroppedFiles) {
     }
   }
 
-  function enqueueDropJob(items, topLevelNames, destination, { destPath = '', targetLabel = '', autoPaste = null } = {}) {
+  function enqueueDropJob(items, topLevelNames, destination, { destPath = '', targetLabel = '', autoPaste = null, onComplete = null } = {}) {
     const totalBytes = items.reduce((sum, it) => sum + it.size, 0);
     const now = performance.now();
     const isLargeOrMany = totalBytes >= TINY_JOB_MAX_BYTES || items.length >= TINY_JOB_MAX_FILES;
@@ -551,6 +552,7 @@ export function createTransferQueue(showTransferToast, commitDroppedFiles) {
       destPath,
       targetLabel,
       autoPaste,
+      onComplete,
       pasted: false,
       items,
       topLevelNames,

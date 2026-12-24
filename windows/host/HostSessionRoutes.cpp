@@ -461,7 +461,7 @@ void registerSessionRoutes(http::Server& srv, bool isDirect, HostState& state) {
         for (auto& c : entryType) c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
         std::string destination = r.get_header_value("X-Destination");
         for (auto& c : destination) c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
-        if (destination != "desktop" && destination != "clipboard" && destination != "folder") destination = "downloads";
+        if (destination != "desktop" && destination != "clipboard" && destination != "folder" && destination != "browse") destination = "downloads";
         std::string destinationPath = r.get_header_value("X-Destination-Path");
         Transfer::UploadFile upload;
         std::string uploadErr;
@@ -528,14 +528,9 @@ void registerSessionRoutes(http::Server& srv, bool isDirect, HostState& state) {
                   .set("size", bytes);
         reply(res, doc);
     });
-    srv.Get("/api/files/download", [&](const Req& r, Res& res){
-        auto token = r.get_param_value("token");
-        auto opened = token.empty() ? std::nullopt : transfer.openDownload(token);
-        if (!opened) return replyError(res, "File is no longer available.", 404);
-        if (!res.file(opened->handle, "application/octet-stream"))
-            return replyError(res, "File is no longer available.", 404);
+    auto setAttachmentHeaders = [](Res& res, const std::string& name) {
         std::string ascii, encoded;
-        for (unsigned char c : opened->name) {
+        for (unsigned char c : name) {
             ascii.push_back((c >= 32 && c < 127 && c != '"' && c != '\\') ? static_cast<char>(c) : '_');
             if ((c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') ||
                 c == '-' || c == '_' || c == '.' || c == '~') {
@@ -548,6 +543,179 @@ void registerSessionRoutes(http::Server& srv, bool isDirect, HostState& state) {
         }
         res.set_header("X-Frame-Options", "DENY");
         res.set_header("Content-Disposition", "attachment; filename=\"" + ascii + "\"; filename*=UTF-8''" + encoded);
+    };
+    srv.Get("/api/files/roots", [&](const Req&, Res& res){
+        auto roots = transfer.browseRoots();
+        auto doc = MutJsonDoc::object();
+        doc.root().set("platform", "windows").set("separator", "\\");
+        auto arr = doc.root().addArr("roots");
+        for (const auto& item : roots) {
+            arr.pushObj()
+                .set("id", item.id)
+                .set("label", item.label)
+                .set("path", item.path)
+                .set("kind", item.kind);
+        }
+        reply(res, doc);
+    });
+    srv.Get("/api/files/list", [&](const Req& r, Res& res){
+        auto path = r.get_param_value("path");
+        if (path.empty()) return replyError(res, "Missing path.", 400);
+        auto hiddenParam = r.get_param_value("hidden");
+        const bool showHidden = hiddenParam == "1" || hiddenParam == "true";
+        Transfer::BrowseListResult listed;
+        std::string listErr;
+        int listStatus = 500;
+        if (!transfer.listDirectory(path, showHidden, listed, &listErr, &listStatus)) {
+            return replyError(res, listErr.empty() ? "Could not list directory." : listErr, listStatus);
+        }
+        auto doc = MutJsonDoc::object();
+        doc.root()
+            .set("path", listed.path)
+            .set("parent", listed.parent)
+            .set("separator", "\\")
+            .set("truncated", listed.truncated);
+        auto arr = doc.root().addArr("entries");
+        for (const auto& e : listed.entries) {
+            arr.pushObj()
+                .set("name", e.name)
+                .set("path", e.path)
+                .set("isDir", e.isDir)
+                .set("size", e.size)
+                .set("modifiedAt", e.modifiedAt)
+                .set("hidden", e.hidden);
+        }
+        reply(res, doc);
+    });
+    srv.Post("/api/files/mkdir", [&](const Req& r, Res& res){
+        auto body = JsonDoc::parse(r.body);
+        if (!body.isObject()) return replyError(res, "Invalid JSON body.", 400);
+        auto parent = body.root().str("parent");
+        auto name = body.root().str("name");
+        if (parent.empty() || name.empty()) return replyError(res, "Missing parent or folder name.", 400);
+        Transfer::BrowseEntry created;
+        std::string mkErr;
+        int mkStatus = 500;
+        if (!transfer.createBrowseDirectory(parent, name, created, &mkErr, &mkStatus)) {
+            return replyError(res, mkErr.empty() ? "Could not create folder." : mkErr, mkStatus);
+        }
+        auto doc = MutJsonDoc::object();
+        doc.root()
+            .set("name", created.name)
+            .set("path", created.path)
+            .set("isDir", created.isDir)
+            .set("size", created.size)
+            .set("modifiedAt", created.modifiedAt)
+            .set("hidden", created.hidden);
+        reply(res, doc);
+    });
+    srv.Post("/api/files/rename", [&](const Req& r, Res& res){
+        auto body = JsonDoc::parse(r.body);
+        if (!body.isObject()) return replyError(res, "Invalid JSON body.", 400);
+        auto path = body.root().str("path");
+        auto newName = body.root().str("newName");
+        if (path.empty() || newName.empty()) return replyError(res, "Missing path or newName.", 400);
+        std::string outName, outPath, rnErr;
+        int rnStatus = 500;
+        if (!transfer.renameBrowseItem(path, newName, outName, outPath, &rnErr, &rnStatus)) {
+            return replyError(res, rnErr.empty() ? "Could not rename item." : rnErr, rnStatus);
+        }
+        auto doc = MutJsonDoc::object();
+        doc.root().set("name", outName).set("path", outPath);
+        reply(res, doc);
+    });
+    srv.Post("/api/files/delete", [&](const Req& r, Res& res){
+        auto body = JsonDoc::parse(r.body);
+        if (!body.isObject()) return replyError(res, "Invalid JSON body.", 400);
+        std::vector<std::string> paths;
+        body.root()["paths"].forEachArray([&](JsonVal v) {
+            if (v.isString()) {
+                auto s = v.str();
+                if (!s.empty()) paths.push_back(std::move(s));
+            }
+        });
+        if (paths.empty()) return replyError(res, "Select at least one item to delete.", 400);
+        int deleted = 0;
+        std::string delErr;
+        int delStatus = 500;
+        if (!transfer.trashBrowseItems(paths, deleted, &delErr, &delStatus)) {
+            return replyError(res, delErr.empty() ? "Could not delete item." : delErr, delStatus);
+        }
+        auto doc = MutJsonDoc::object();
+        doc.root().set("deleted", deleted);
+        reply(res, doc);
+    });
+    srv.Post("/api/files/zip-token", [&](const Req& r, Res& res){
+        auto body = JsonDoc::parse(r.body);
+        if (!body.isObject()) return replyError(res, "Invalid JSON body.", 400);
+        std::vector<std::string> paths;
+        body.root()["paths"].forEachArray([&](JsonVal v) {
+            if (v.isString()) {
+                auto s = v.str();
+                if (!s.empty()) paths.push_back(std::move(s));
+            }
+        });
+        if (paths.empty()) return replyError(res, "Select at least one file or folder.", 400);
+        auto reqName = body.root().str("name");
+        Transfer::ZipPlan plan;
+        std::string zipErr;
+        int zipStatus = 500;
+        if (!transfer.buildZipPlan(paths, reqName, plan, &zipErr, &zipStatus)) {
+            return replyError(res, zipErr.empty() ? "Could not prepare archive." : zipErr, zipStatus);
+        }
+        const std::string archiveName = plan.archiveName;
+        const uint64_t totalSize = plan.totalSize;
+        const std::string token = transfer.storeZipPlan(std::move(plan));
+        auto doc = MutJsonDoc::object();
+        doc.root().set("token", token).set("name", archiveName).set("size", totalSize);
+        reply(res, doc);
+    });
+    srv.Get("/api/files/download-zip", [&](const Req& r, Res& res){
+        auto token = r.get_param_value("token");
+        auto path = r.get_param_value("path");
+        std::optional<Transfer::ZipPlan> plan;
+        if (!token.empty()) {
+            plan = transfer.lookupZipPlan(token);
+            if (!plan) return replyError(res, "Archive link expired. Try downloading again.", 404);
+        } else if (!path.empty()) {
+            Transfer::ZipPlan built;
+            std::string zipErr;
+            int zipStatus = 500;
+            if (!transfer.buildZipPlan({path}, r.get_param_value("name"), built, &zipErr, &zipStatus)) {
+                return replyError(res, zipErr.empty() ? "Could not prepare archive." : zipErr, zipStatus);
+            }
+            plan = std::move(built);
+        } else {
+            return replyError(res, "Missing archive target.", 400);
+        }
+        res.status = 200;
+        res.fileSize = plan->totalSize;
+        res.set_header("Content-Type", "application/zip");
+        setAttachmentHeaders(res, plan->archiveName);
+        auto sharedPlan = std::make_shared<Transfer::ZipPlan>(std::move(*plan));
+        const std::atomic<bool>* stopFlag = res.stopFlag;
+        res.provider = [sharedPlan, stopFlag](const http::Sink& sink) {
+            return Transfer::streamZipPlan(*sharedPlan, sink, stopFlag);
+        };
+    });
+    srv.Get("/api/files/download", [&](const Req& r, Res& res){
+        auto token = r.get_param_value("token");
+        auto path = r.get_param_value("path");
+        std::optional<Transfer::OpenedDownload> opened;
+        if (!token.empty()) {
+            opened = transfer.openDownload(token);
+            if (!opened) return replyError(res, "File is no longer available.", 404);
+        } else if (!path.empty()) {
+            std::string dlErr;
+            int dlStatus = 404;
+            opened = transfer.openDownloadByPath(path, &dlErr, &dlStatus);
+            if (!opened) return replyError(res, dlErr.empty() ? "File is no longer available." : dlErr, dlStatus);
+        } else {
+            return replyError(res, "File is no longer available.", 404);
+        }
+        if (!res.file(opened->handle, "application/octet-stream"))
+            return replyError(res, "File is no longer available.", 404);
+        setAttachmentHeaders(res, opened->name);
     });
     srv.Get("/api/sessions/{session}/stats", sessionRoute);
     srv.Post("/api/sessions/{session}/audio", sessionRoute);

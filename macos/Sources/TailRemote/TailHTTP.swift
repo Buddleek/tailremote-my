@@ -154,6 +154,11 @@ struct HTTPFileBody: Sendable {
     }
 }
 
+struct HTTPStreamBody: Sendable {
+    let count: Int64
+    let write: @Sendable (@escaping @Sendable (Data) async throws -> Void) async throws -> Void
+}
+
 actor TailHTTPServer {
     typealias Handler = @Sendable (HTTPRequest) async -> HostResponse
     private let host: String
@@ -546,7 +551,7 @@ final class TailHTTPConnection: @unchecked Sendable {
     }
     private static func formatHeader(_ response: HostResponse, close: Bool) -> Data {
         let phrase = HTTPURLResponse.localizedString(forStatusCode: response.status)
-        let length = response.file?.count ?? response.body.count
+        let length: Int64 = response.stream?.count ?? response.file.map { Int64($0.count) } ?? Int64(response.body.count)
         var out = Array("HTTP/1.1 \(response.status) \(phrase)\r\ncontent-length: \(length)\r\n".utf8)
         if close { out.append(contentsOf: "connection: close\r\n".utf8) }
         for (key, value) in response.headers {
@@ -570,7 +575,13 @@ final class TailHTTPConnection: @unchecked Sendable {
     private func send(_ response: HostResponse, head: Bool, close: Bool) async throws {
         try await send(Self.formatHeader(response, close: close))
         guard !head else { return }
-        if let file = response.file {
+        if let stream = response.stream {
+            try await stream.write { [self] data in
+                guard !data.isEmpty else { return }
+                try await self.pacer.pace(bytes: data.count)
+                try await self.send(data)
+            }
+        } else if let file = response.file {
             var remaining = file.count
             while remaining > 0 {
                 let count = min(65536, remaining)

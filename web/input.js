@@ -598,6 +598,7 @@ export function installInput({ stage, zoom, touchViewer, touchCursor, softKeyboa
   }
   const connectionEl = document.getElementById?.('connection') || null;
   const panelEl = document.getElementById?.('panel') || null;
+  const fileDialogEl = document.getElementById?.('fileDialog') || null;
   const isUnclaimedFocus = (node) =>
     !node || node === window || node === document ||
     node === document.body || node === document.documentElement;
@@ -605,7 +606,7 @@ export function installInput({ stage, zoom, touchViewer, touchCursor, softKeyboa
     if (event.defaultPrevented || !hasResolvedKey(event)) return;
     if (!isUnclaimedFocus(document.activeElement) || !isUnclaimedFocus(event.target)) return;
     if (connectionEl && !connectionEl.hidden) return;
-    if (panelEl?.open) return;
+    if (panelEl?.open || fileDialogEl?.open) return;
     if (event.type === 'keydown') stage.focus?.({ preventScroll: true });
     hardwareKey(event);
   }

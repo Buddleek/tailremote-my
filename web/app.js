@@ -6,6 +6,7 @@ import { initLanguage, onLanguageChange, t } from './i18n.js';
 import { createZoom, createDesktopView } from './zoom.js';
 import { installInput } from './input.js';
 import { installTransfer } from './transfer.js';
+import { installFileBrowser } from './file-browser.js';
 import { installMobileUI } from './mobile-ui.js';
 import { installPanels } from './panels.js';
 import { $, initOverlay } from './overlay.js';
@@ -66,7 +67,8 @@ function startViewer() {
   const stage = $('stage');
   const toolbar = $('toolbar');
   const panel = $('panel');
-  let host, display, prefs, input, panels, transfer, displaySwitcher, session, overlay;
+  const fileDialog = $('fileDialog');
+  let host, display, prefs, input, panels, transfer, fileBrowser, displaySwitcher, session, overlay;
   let hideTimer;
   let viewerHz = 60;
   let selectionGeneration = 0;
@@ -161,7 +163,7 @@ function startViewer() {
   }
 
   function restoreStageFocus(expectedEl) {
-    if (panel.open || !$('connection').hidden) return;
+    if (panel.open || fileDialog?.open || !$('connection').hidden) return;
     const active = document.activeElement;
     if (
       !active ||
@@ -292,17 +294,17 @@ function startViewer() {
   }
   function collapse() {
     clearTimeout(hideTimer);
-    if (!hasPlayedFirstFrame || toolbarPinned || panel.open || !$('connection').hidden) return;
+    if (!hasPlayedFirstFrame || toolbarPinned || panel.open || fileDialog?.open || !$('connection').hidden) return;
     toolbar.classList.add('collapsed');
     $('revealBar').classList.add('visible');
   }
   function scheduleHide(delay = 2400) {
     clearTimeout(hideTimer);
-    if (!hasPlayedFirstFrame || toolbarPinned || panel.open || !$('connection').hidden) return;
+    if (!hasPlayedFirstFrame || toolbarPinned || panel.open || fileDialog?.open || !$('connection').hidden) return;
     const baseMs = typeof delay === 'number' ? delay : 2400;
     const waitMs = Math.max(baseMs, initialHideUntil - performance.now());
     hideTimer = setTimeout(() => {
-      if (toolbarPinned || toolbar.matches(':focus-within') || panel.open) return;
+      if (toolbarPinned || toolbar.matches(':focus-within') || panel.open || fileDialog?.open) return;
       collapse();
     }, waitMs);
   }
@@ -311,6 +313,7 @@ function startViewer() {
   async function load() {
     const generation = beginSelection();
     panels?.closePanel();
+    fileBrowser?.close();
     session.stopSession();
     display = null;
     syncCursorBaked();
@@ -572,14 +575,14 @@ function startViewer() {
   toolbar.onpointerenter = () => clearTimeout(hideTimer);
   toolbar.onpointerleave = () => scheduleHide();
   toolbar.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape' && !panel.open) {
+    if (e.key === 'Escape' && !panel.open && !fileDialog?.open) {
       e.preventDefault();
       stage.focus({ preventScroll: true });
       collapse();
     }
   });
   stage.addEventListener('pointerdown', () => {
-    if (!toolbar.classList.contains('collapsed') && !panel.open) collapse();
+    if (!toolbar.classList.contains('collapsed') && !panel.open && !fileDialog?.open) collapse();
   });
 
   const zoom = touchViewer ? createZoom(stage, video) : createDesktopView(stage, video, $('desktopExtent'), () => (
@@ -644,6 +647,17 @@ function startViewer() {
     showToast: (msg, ms) => transfer.showToast(msg, ms),
     restoreStageFocus,
   });
+  fileBrowser = installFileBrowser({
+    dialog: fileDialog,
+    triggerButton: $('filesButton'),
+    getHost,
+    enqueueUpload: transfer.enqueueUpload,
+    showToast: (msg, ms) => transfer.showToast(msg, ms),
+    closeOtherPanels: () => panels.closePanel(),
+    clearHideTimer: () => clearTimeout(hideTimer),
+    scheduleHide,
+    restoreStageFocus,
+  });
   displaySwitcher = installDisplaySwitcher({
     toolbar,
     container: $('displaySwitcher'),
@@ -686,6 +700,9 @@ function startViewer() {
     refreshBadges();
     if (prefs) refreshSound();
     refreshPin();
+    setLabel('filesButton', t('toolbar.files'));
+    $('filesButton').title = t('toolbar.filesTitle');
+    fileBrowser?.refreshLabels();
     const activeFS = Boolean(document.fullscreenElement);
     setLabel('full', activeFS ? t('toolbar.exitFullscreen') : t('toolbar.fullscreen'));
     if (panel.open) panels.closePanel();

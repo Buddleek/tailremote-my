@@ -60,7 +60,7 @@ async function walkEntry(entry, prefix, topLevel, isTopDir, out) {
   }
 }
 
-async function collectDroppedItems(entries, fallbackFiles) {
+export async function collectDroppedItems(entries, fallbackFiles) {
   const items = [];
   const topLevelNames = [];
   if (entries.length > 0) {
@@ -494,8 +494,10 @@ export function installTransfer({ stage, zoom, getCurrent, getDisplay, getHostNa
     });
   }
 
+  const isFileDialogOpen = () => Boolean($('fileDialog')?.open);
+
   window.addEventListener('dragenter', (e) => {
-    if (!hasFiles(e) || !getCurrent()) return;
+    if (isFileDialogOpen() || !hasFiles(e) || !getCurrent()) return;
     e.preventDefault();
     dragDepth++;
     dropDock.hidden = false;
@@ -506,7 +508,7 @@ export function installTransfer({ stage, zoom, getCurrent, getDisplay, getHostNa
     scheduleDropProbe(e.clientX, e.clientY);
   });
   window.addEventListener('dragover', (e) => {
-    if (!hasFiles(e) || !getCurrent()) return;
+    if (isFileDialogOpen() || !hasFiles(e) || !getCurrent()) return;
     e.preventDefault();
     e.dataTransfer.dropEffect = 'copy';
     lastDragClient = { x: e.clientX, y: e.clientY };
@@ -642,6 +644,7 @@ export function installTransfer({ stage, zoom, getCurrent, getDisplay, getHostNa
     showToast: (text, opts) =>
       showTransferToast(text, typeof opts === 'number' ? { autoHideMs: opts } : (opts || {})),
     hideToast: hideTransferToast,
+    enqueueUpload: enqueueDropJob,
     resetSession: clipboard.resetSession,
     hasActionToast: () => !$('transferToast').hidden && (!$('transferToastAction').hidden || surfaceOpen),
     syncClipboardBeforePaste: clipboard.syncClipboardBeforePaste,

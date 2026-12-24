@@ -38,8 +38,11 @@ final class PlatformTransfer {
     private struct CacheState {
         var dirReservations: [String: DirReservationEntry] = [:]
         var probedFolders: [String: ProbedFolderEntry] = [:]
+        var zipPlans: [String: ZipDownloadPlan] = [:]
     }
     private let cacheLock = OSAllocatedUnfairLock(initialState: CacheState())
+    private nonisolated static let zipPlanTTL: TimeInterval = 10 * 60
+    private nonisolated static let maxZipPlans = 32
     private nonisolated static let maxDirReservations = 4096
     private nonisolated static let dirReservationTTL: TimeInterval = 60 * 60
     private nonisolated static let maxProbedFolders = 64
@@ -478,6 +481,11 @@ final class PlatformTransfer {
             baseDir = baseDirectoryOverride
         } else {
             switch destination {
+            case "browse":
+                guard let destinationPath, !destinationPath.isEmpty else {
+                    throw PlatformError("Missing destination folder.", status: 400)
+                }
+                baseDir = try validateBrowseDirectory(destinationPath, percentDecode: true)
             case "folder":
                 guard let destinationPath, !destinationPath.isEmpty else {
                     throw PlatformError("Missing destination folder.", status: 400)
@@ -533,6 +541,34 @@ final class PlatformTransfer {
 
     func download(for token: String) -> DownloadEntry? {
         downloads[token]
+    }
+
+    nonisolated func storeZipPlan(_ plan: ZipDownloadPlan) -> String {
+        let token = UUID().uuidString
+        let now = CFAbsoluteTimeGetCurrent()
+        cacheLock.withLock { state in
+            for (k, v) in state.zipPlans where now - v.createdAt > Self.zipPlanTTL {
+                state.zipPlans.removeValue(forKey: k)
+            }
+            while state.zipPlans.count >= Self.maxZipPlans {
+                guard let oldest = state.zipPlans.min(by: { $0.value.createdAt < $1.value.createdAt })?.key else { break }
+                state.zipPlans.removeValue(forKey: oldest)
+            }
+            state.zipPlans[token] = plan
+        }
+        return token
+    }
+
+    nonisolated func zipPlan(for token: String) -> ZipDownloadPlan? {
+        let now = CFAbsoluteTimeGetCurrent()
+        return cacheLock.withLock { state in
+            guard let plan = state.zipPlans[token] else { return nil }
+            if now - plan.createdAt > Self.zipPlanTTL {
+                state.zipPlans.removeValue(forKey: token)
+                return nil
+            }
+            return plan
+        }
     }
 
     static func htmlContainsMedia(_ html: String) -> Bool {

@@ -111,7 +111,7 @@ extension HostHTTPServer {
         if clearStaleCookie {
             var respHeaders = resp.headers
             respHeaders["set-cookie"] = makeClearDirectCookie()
-            return HostResponse(status: resp.status, headers: respHeaders, body: resp.body, file: resp.file)
+            return HostResponse(status: resp.status, headers: respHeaders, body: resp.body, file: resp.file, stream: resp.stream)
         }
         return resp
     }

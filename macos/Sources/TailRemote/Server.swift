@@ -42,12 +42,32 @@ struct HostResponse: Sendable {
     let headers: [String: String]
     var body = Data()
     var file: HTTPFileBody?
+    var stream: HTTPStreamBody?
 
-    init(status: Int, headers: [String: String], body: Data = Data(), file: HTTPFileBody? = nil) {
+    init(status: Int, headers: [String: String], body: Data = Data(), file: HTTPFileBody? = nil, stream: HTTPStreamBody? = nil) {
         self.status = status
         self.headers = headers
         self.body = body
         self.file = file
+        self.stream = stream
+    }
+
+    static func attachmentHeaders(filename: String, contentType: String = "application/octet-stream") -> [String: String] {
+        var allowed = CharacterSet.alphanumerics
+        allowed.insert(charactersIn: "-_.~")
+        let encoded = filename.addingPercentEncoding(withAllowedCharacters: allowed) ?? "download"
+        var asciiFallback = ""
+        asciiFallback.reserveCapacity(filename.count)
+        for ch in filename {
+            asciiFallback.append(ch.isASCII && ch != "\"" && ch != "\\" ? ch : "_")
+        }
+        return [
+            "content-type": contentType,
+            "cache-control": "no-store",
+            "x-frame-options": "DENY",
+            "x-content-type-options": "nosniff",
+            "content-disposition": "attachment; filename=\"\(asciiFallback)\"; filename*=UTF-8''\(encoded)"
+        ]
     }
 
     @inline(never)
@@ -579,7 +599,7 @@ actor HostHTTPServer {
             }
             return await handleFileUpload(request)
         }
-        if request.path == "/api/files/download" && request.method == "GET" {
+        if request.path == "/api/files/download" && request.method == "GET" && request.query["token"] != nil {
             return await handleFileDownload(request)
         }
         if request.path.hasPrefix("/api/") {

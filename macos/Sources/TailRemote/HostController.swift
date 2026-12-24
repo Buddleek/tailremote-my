@@ -275,6 +275,98 @@ final class HostController {
                     throw PlatformError("Session closed.", status: 404)
                 }
                 response = stats
+            case ("GET", "/api/files/roots"):
+                let t = transfer
+                let data = try await HTTPFileIO.run { try JSONSerialization.data(withJSONObject: t.browseRoots()) }
+                return HostResponse(status: 200, type: "application/json", body: data)
+            case ("GET", "/api/files/list"):
+                guard let path = req.query["path"], !path.isEmpty else {
+                    throw PlatformError("Missing path.", status: 400)
+                }
+                let showHidden = req.query["hidden"] == "1" || req.query["hidden"]?.lowercased() == "true"
+                let t = transfer
+                let data = try await HTTPFileIO.run {
+                    try JSONSerialization.data(withJSONObject: try t.listDirectory(path: path, showHidden: showHidden))
+                }
+                return HostResponse(status: 200, type: "application/json", body: data)
+            case ("GET", "/api/files/download"):
+                guard let path = req.query["path"], !path.isEmpty else {
+                    throw PlatformError("File is no longer available.", status: 404)
+                }
+                let t = transfer
+                let (url, name) = try await HTTPFileIO.run { try t.resolveBrowseDownload(path: path) }
+                let fileBody: HTTPFileBody
+                do {
+                    fileBody = try await HTTPFileIO.run { try HTTPFileBody(url: url) }
+                } catch {
+                    throw PlatformError("Could not open file for download.", status: 403)
+                }
+                return HostResponse(
+                    status: 200,
+                    headers: HostResponse.attachmentHeaders(filename: name),
+                    file: fileBody
+                )
+            case ("POST", "/api/files/zip-token"):
+                let dict = try JSONObject.decode(req.body)
+                guard let paths = dict["paths"] as? [String], !paths.isEmpty else {
+                    throw PlatformError("Select at least one file or folder.", status: 400)
+                }
+                let requestedName = dict["name"] as? String
+                let t = transfer
+                let plan = try await HTTPFileIO.run { try t.buildZipPlan(paths: paths, requestedName: requestedName) }
+                let token = t.storeZipPlan(plan)
+                response = [
+                    "token": token,
+                    "name": plan.archiveName,
+                    "size": plan.totalSize
+                ]
+            case ("GET", "/api/files/download-zip"):
+                let t = transfer
+                let plan: ZipDownloadPlan
+                if let token = req.query["token"], !token.isEmpty {
+                    guard let stored = t.zipPlan(for: token) else {
+                        throw PlatformError("Archive link expired. Try downloading again.", status: 404)
+                    }
+                    plan = stored
+                } else if let path = req.query["path"], !path.isEmpty {
+                    let name = req.query["name"]
+                    plan = try await HTTPFileIO.run { try t.buildZipPlan(paths: [path], requestedName: name) }
+                } else {
+                    throw PlatformError("Missing archive target.", status: 400)
+                }
+                return HostResponse(
+                    status: 200,
+                    headers: HostResponse.attachmentHeaders(filename: plan.archiveName, contentType: "application/zip"),
+                    stream: plan.makeStreamBody()
+                )
+            case ("POST", "/api/files/mkdir"):
+                let dict = try JSONObject.decode(req.body)
+                guard let parent = dict["parent"] as? String, let name = dict["name"] as? String else {
+                    throw PlatformError("Missing parent or folder name.", status: 400)
+                }
+                let t = transfer
+                let data = try await HTTPFileIO.run {
+                    try JSONSerialization.data(withJSONObject: try t.createBrowseDirectory(parent: parent, name: name))
+                }
+                return HostResponse(status: 200, type: "application/json", body: data)
+            case ("POST", "/api/files/rename"):
+                let dict = try JSONObject.decode(req.body)
+                guard let path = dict["path"] as? String, let newName = dict["newName"] as? String else {
+                    throw PlatformError("Missing path or newName.", status: 400)
+                }
+                let t = transfer
+                let data = try await HTTPFileIO.run {
+                    try JSONSerialization.data(withJSONObject: try t.renameBrowseItem(path: path, newName: newName))
+                }
+                return HostResponse(status: 200, type: "application/json", body: data)
+            case ("POST", "/api/files/delete"):
+                let dict = try JSONObject.decode(req.body)
+                guard let paths = dict["paths"] as? [String], !paths.isEmpty else {
+                    throw PlatformError("Select at least one item to delete.", status: 400)
+                }
+                let t = transfer
+                let deleted = try await HTTPFileIO.run { try t.trashBrowseItems(paths: paths) }
+                response = ["deleted": deleted]
             case ("GET", "/api/drop-target"), ("POST", "/api/drop-target"):
                 response = try await handleDropTarget(req)
             case ("POST", "/api/clipboard"):
