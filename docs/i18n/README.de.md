@@ -6,11 +6,13 @@
 
 # TailRemote
 
-**Der schnellste Remote-Desktop. Nativer 0,5-MB-Host (macOS · Windows · Linux) über Tailscale & LAN.**
+**Der schnellste Remote-Desktop. Nativer 0,5-MB-Host (macOS · Windows · Linux) über NetBird & LAN.**
 
 **[Native Apps: iPad, Android, Desktop & Steam Deck (über Steam) · TestFlight beitreten →](https://tailremote.com/de/apps)**
 
 **[Website](https://tailremote.com/de)** &nbsp;·&nbsp; **[Docs](https://tailremote.com/de/docs)** &nbsp;·&nbsp; **[#1 Benchmark](https://tailremote.com/blog/fastest-remote-desktop-benchmark)** &nbsp;·&nbsp; **[Mac-Benchmark](https://tailremote.com/blog/best-remote-desktop-for-mac-benchmark)** &nbsp;·&nbsp; **[Unterstützen](https://buymeacoffee.com/lewisorton)**
+
+> **Fork-Hinweis:** Dieses Repository ist ein Fork von [LewisOrton/tailremote](https://github.com/LewisOrton/tailremote). Der HTTPS-Kanal über Tailscale Serve wurde durch ein **NetBird-Direktnetz über virtuelle IPv4-Adressen (HTTP)** ersetzt: Der Host stellt schlichtes HTTP auf seiner eigenen NetBird-Adresse bereit (`http://<netbird-ip>:7443`) und authentifiziert Peers anhand der Quell-IP. Tailscale, MagicDNS und HTTPS-Zertifikate sind nicht erforderlich. Builds und Update-Prüfungen verweisen auf die [Releases](https://github.com/Buddleek/tailremote-my/releases) dieses Forks.
 
 <sub>
 <a href="../../README.md">English</a> ·
@@ -47,22 +49,24 @@
 Lass es von deinem KI-Agenten installieren:
 
 ```text
-Lies https://tailremote.com/SKILL.md und installiere TailRemote auf diesem Rechner.
+Lies https://raw.githubusercontent.com/Buddleek/tailremote-my/main/SKILL.md und installiere TailRemote auf diesem Rechner.
 ```
 
 Oder auf dem traditionellen Weg:
 
 | Plattform | Voraussetzungen | Direkter Download |
 | :--- | :--- | :--- |
-| **macOS** | macOS 13.0+ (Apple Silicon) | [TailRemote-arm64.dmg](https://github.com/LewisOrton/tailremote/releases/latest/download/TailRemote-arm64.dmg) (0,57 MB) · [R2-Mirror](https://dl.tailremote.com/releases/latest/TailRemote-arm64.dmg) |
-| **Windows** | Windows 10 / 11 (x64) | [TailRemote-windows-x64-setup.exe](https://github.com/LewisOrton/tailremote/releases/latest/download/TailRemote-windows-x64-setup.exe) (0,53 MB) · [Portable .zip](https://github.com/LewisOrton/tailremote/releases/latest/download/TailRemote-windows-x64.zip) · [R2-Mirror](https://dl.tailremote.com/releases/latest/TailRemote-windows-x64-setup.exe) |
-| **Linux** | Wayland · Arch (x86_64) · Ubuntu / Debian (amd64 / arm64) | [Arch `.pkg.tar.zst` & Ubuntu/Debian `.deb`](https://github.com/LewisOrton/tailremote/releases/latest) (~0,30 MB) · [Support-Matrix](../../linux/README.md) |
+| **macOS** | macOS 13.0+ (Apple Silicon) | [TailRemote-arm64.dmg](https://github.com/Buddleek/tailremote-my/releases/latest/download/TailRemote-arm64.dmg) |
+| **Windows** | Windows 10 / 11 (x64) | [TailRemote-windows-x64-setup.exe](https://github.com/Buddleek/tailremote-my/releases/latest/download/TailRemote-windows-x64-setup.exe) · [Portable .zip](https://github.com/Buddleek/tailremote-my/releases/latest/download/TailRemote-windows-x64.zip) |
+| **Linux** | Wayland · Arch (x86_64) · Ubuntu / Debian (amd64 / arm64) | [Arch `.pkg.tar.zst` & Ubuntu/Debian `.deb`](https://github.com/Buddleek/tailremote-my/releases/latest) · [Support-Matrix](../../linux/README.md) |
 
 1. **Host installieren** - unter macOS **TailRemote.app** in `/Applications` ziehen und **Bildschirmaufnahme** sowie **Bedienungshilfen** erlauben; unter Windows das Installationsprogramm ausführen (siehe [windows/README.md](../../windows/README.md)); unter Linux (Wayland) das `.pkg.tar.zst`- oder `.deb`-Paket installieren und `tailremote-host.service` aktivieren (vollständige Support-Matrix in [linux/README.md](../../linux/README.md)).
-2. **HTTPS-Zertifikate** („HTTPS Certificates“) in deiner [Tailscale Admin Console](https://login.tailscale.com/admin/dns) aktivieren - oder TailRemote in den **LAN / VPN**-Modus für lokale Netze, Headscale, NetBird, ZeroTier oder eigenes WireGuard schalten.
-3. **Verbinden:** Öffne `https://<your-machine>.ts.net:7443` im Browser oder scanne den QR-Code in TailRemote - ohne TailRemote-Viewer-App (im Tailscale-Modus muss das Gerät im Tailnet sein; im LAN-/VPN-Modus direkt öffnen).
+2. **NetBird-Netzwerk beitreten** - installiere [NetBird](https://netbird.io) auf dem Host und auf dem Gerät, von dem aus du dich verbindest, und melde beide im selben NetBird-Netzwerk an (oder nutze den **LAN / VPN**-Modus für lokale Netze, Headscale, ZeroTier oder eigenes WireGuard). Tailscale, `serve`-Konfiguration und HTTPS-Zertifikate sind nicht nötig: Der Host lauscht mit einfachem HTTP auf seiner NetBird-IPv4-Adresse, Port `7443`.
+3. **Verbinden:** Öffne `http://<netbird-ip>:7443` im Browser oder scanne den QR-Code in TailRemote - ohne TailRemote-Viewer-App (das anzeigende Gerät muss im selben NetBird-Netzwerk sein oder den Host über LAN / VPN erreichen).
 
-> **Restriktive Tailscale-Grants / Firewalls:** Die Web-UI nutzt `tcp:7443`, während WebRTC-Medien dynamisches Peer-to-Peer-UDP (`udp:*`) verwenden. Erlaube beides vom Viewer zum Host, damit ICE nicht bei `checking` hängen bleibt.
+> **ACL- und Firewall-Hinweise:** Die Web-UI nutzt `tcp:7443` auf der NetBird-IP des Hosts, WebRTC-Medien nutzen dynamisches Peer-to-Peer-UDP (`udp:*`). Erlaube beides vom Viewer zum Host in den NetBird-Zugriffsrichtlinien und Host-Firewalls, damit ICE nicht bei `checking` hängen bleibt. Unter Windows legt der Installer eine eingehende Regel `TailRemote (NetBird)` für TCP 7443 an. Peer-Erkennung und Geräte-zu-Gerät-Anfragen sind auf die eigene NetBird-IP des Hosts und bekannte NetBird-Peers beschränkt.
+>
+> Da der NetBird-Kanal einfaches HTTP innerhalb des NetBird-WireGuard-Tunnels ist, behandeln Browser `http://<netbird-ip>:7443` möglicherweise als unsicheren Ursprung. Falls Zwischenablage- oder Pointer-Lock-Funktionen blockiert werden, füge den Ursprung unter `chrome://flags/#unsafely-treat-insecure-origin-as-secure` (oder der entsprechenden Option deines Browsers) hinzu.
 
 <br />
 
@@ -104,7 +108,7 @@ Oder auf dem traditionellen Weg:
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="../assets/arch-dark.svg" />
   <source media="(prefers-color-scheme: light)" srcset="../assets/arch-light.svg" />
-  <img src="../assets/arch-dark.svg" width="900" alt="TailRemote Zero-Relay-P2P-Architektur: Jeder Browser verbindet sich direkt per WebRTC DTLS/SRTP über Tailscale WireGuard oder LAN mit dem macOS-, Windows- oder Linux-Host ohne Cloud-Server" />
+  <img src="../assets/arch-dark.svg" width="900" alt="TailRemote Zero-Relay-P2P-Architektur: Jeder Browser verbindet sich direkt per WebRTC DTLS/SRTP über NetBird WireGuard oder LAN mit dem macOS-, Windows- oder Linux-Host ohne Cloud-Server" />
 </picture>
 <br /><br />
 <picture>
@@ -130,7 +134,7 @@ macOS, Windows und Linux liefern eine `tailremote`-CLI mit klarer Klartext-Ausga
 ```sh
 tailremote start                                           # Host lautlos starten & URL ausgeben (Linux: tailremote up)
 tailremote status                                          # URL, Displays, Berechtigungen, Sitzungen & Peers
-tailremote wake <peer|mac>                                 # Schlafenden Peer per LAN oder Tailnet-Relay wecken (macOS / Windows)
+tailremote wake <peer|mac>                                 # Schlafenden Peer per LAN oder NetBird-Relay wecken (macOS / Windows)
 tailremote display add --width 1920 --height 1080 --hidpi  # 2x HiDPI virtuelles Display anlegen (macOS)
 tailremote stop                                            # Host stoppen (Linux: systemctl --user stop tailremote-host.service)
 ```
@@ -161,7 +165,7 @@ Anleitungen für Apple-Notarisierung (`macos/release.sh`), Benchmarks und E2E-Te
 
 ## Philosophie
 
-TailRemote ist ein **meinungsstarkes Open-Source-Projekt** (ohne externe Code-Beiträge), das im Clean-Room-Ansatz gepflegt wird; externe Pull Requests sowie vorgeschlagene Code-Patches oder Implementierungen werden weder benötigt noch angenommen (externe PRs werden automatisch geschlossen). Wirklich hilfreich ist ein [Issue](https://github.com/LewisOrton/tailremote/issues) mit klaren Fehlerberichten samt Reproduktionsschritten, Testfällen, Diagnosedaten aus der Praxis (einschließlich `tailremote status`) oder Feature- und Design-Ideen.
+TailRemote ist ein **meinungsstarkes Open-Source-Projekt** (ohne externe Code-Beiträge), das im Clean-Room-Ansatz gepflegt wird; externe Pull Requests sowie vorgeschlagene Code-Patches oder Implementierungen werden weder benötigt noch angenommen (externe PRs werden automatisch geschlossen). Wirklich hilfreich ist ein [Issue](https://github.com/Buddleek/tailremote-my/issues) mit klaren Fehlerberichten samt Reproduktionsschritten, Testfällen, Diagnosedaten aus der Praxis (einschließlich `tailremote status`) oder Feature- und Design-Ideen.
 
 <br />
 
@@ -176,8 +180,8 @@ Wenn TailRemote dir ein kostenpflichtiges Remote-Desktop-Abo erspart hat, unters
 <div align="center">
 
 <sub>
-Lizenziert unter <a href="../../LICENSE">AGPL-3.0</a> · <a href="../../SECURITY.md">Sicherheit</a> · <a href="../../THIRD_PARTY_LICENSES.md">Drittanbieter-Lizenzen</a> · Keine Verbindung zu Tailscale Inc.<br />
-Entwickelt von <a href="https://lewiso.com/about">Lewis Orton</a> · <a href="https://buymeacoffee.com/lewisorton">Unterstützen</a>
+Lizenziert unter <a href="../../LICENSE">AGPL-3.0</a> · <a href="../../SECURITY.md">Sicherheit</a> · <a href="../../THIRD_PARTY_LICENSES.md">Drittanbieter-Lizenzen</a> · Keine Verbindung zu Tailscale Inc. oder NetBird GmbH.<br />
+Entwickelt von <a href="https://lewiso.com/about">Lewis Orton</a> · <a href="https://buymeacoffee.com/lewisorton">Unterstützen</a> · NetBird-Fork gepflegt von <a href="https://github.com/Buddleek">Buddleek</a>
 </sub>
 
 </div>

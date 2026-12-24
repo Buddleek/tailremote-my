@@ -6,11 +6,13 @@
 
 # TailRemote
 
-**最快的远程桌面。0.5 MB 原生被控端（macOS · Windows · Linux），支持 Tailscale 与局域网直连。**
+**最快的远程桌面。0.5 MB 原生被控端（macOS · Windows · Linux），支持 NetBird 与局域网直连。**
 
 **[原生客户端：iPad、Android、桌面端与 Steam Deck（经由 Steam）· 报名 TestFlight →](https://tailremote.com/zh/apps)**
 
 **[官网](https://tailremote.com/zh)** &nbsp;·&nbsp; **[文档](https://tailremote.com/zh/docs)** &nbsp;·&nbsp; **[对比 UU 远程](https://tailremote.com/zh/compare/uu-remote)** &nbsp;·&nbsp; **[实测第一](https://tailremote.com/blog/fastest-remote-desktop-benchmark)** &nbsp;·&nbsp; **[Mac 评测](https://tailremote.com/blog/best-remote-desktop-for-mac-benchmark)** &nbsp;·&nbsp; **[赞助](https://buymeacoffee.com/lewisorton)**
+
+> **Fork 说明：** 本仓库是 [LewisOrton/tailremote](https://github.com/LewisOrton/tailremote) 的 fork，已将原本依赖 Tailscale Serve 的 HTTPS 通道替换为 **NetBird 虚拟 IPv4 直连（HTTP）**：被控端在本机 NetBird 地址上以明文 HTTP 提供服务（`http://<NetBird-IP>:7443`），并按来源 IP 校验对端。无需安装 Tailscale、无需 MagicDNS 与 HTTPS 证书。构建产物与软件更新检查均指向本 fork 的 [Releases](https://github.com/Buddleek/tailremote-my/releases)。
 
 <sub>
 <a href="../../README.md">English</a> ·
@@ -47,22 +49,24 @@
 让你的 Agent 自动安装：
 
 ```text
-请阅读 https://tailremote.com/SKILL.zh.md 并在这台电脑上安装 TailRemote。
+请阅读 https://raw.githubusercontent.com/Buddleek/tailremote-my/main/SKILL.md 并在这台电脑上安装 TailRemote。
 ```
 
 或者，如果你更习惯传统方式：
 
 | 平台 | 系统要求 | 直接下载 |
 | :--- | :--- | :--- |
-| **macOS** | macOS 13.0+ (Apple Silicon) | [TailRemote-arm64.dmg](https://github.com/LewisOrton/tailremote/releases/latest/download/TailRemote-arm64.dmg) (0.57 MB) · [R2 镜像](https://dl.tailremote.com/releases/latest/TailRemote-arm64.dmg) |
-| **Windows** | Windows 10 / 11 (x64) | [TailRemote-windows-x64-setup.exe](https://github.com/LewisOrton/tailremote/releases/latest/download/TailRemote-windows-x64-setup.exe) (0.53 MB) · [便携版 .zip](https://github.com/LewisOrton/tailremote/releases/latest/download/TailRemote-windows-x64.zip) · [R2 镜像](https://dl.tailremote.com/releases/latest/TailRemote-windows-x64-setup.exe) |
-| **Linux** | Wayland · Arch (x86_64) · Ubuntu / Debian (amd64 / arm64) | [Arch `.pkg.tar.zst` & Ubuntu/Debian `.deb`](https://github.com/LewisOrton/tailremote/releases/latest) (~0.30 MB) · [支持矩阵](../../linux/README.md) |
+| **macOS** | macOS 13.0+ (Apple Silicon) | [TailRemote-arm64.dmg](https://github.com/Buddleek/tailremote-my/releases/latest/download/TailRemote-arm64.dmg) |
+| **Windows** | Windows 10 / 11 (x64) | [TailRemote-windows-x64-setup.exe](https://github.com/Buddleek/tailremote-my/releases/latest/download/TailRemote-windows-x64-setup.exe) · [便携版 .zip](https://github.com/Buddleek/tailremote-my/releases/latest/download/TailRemote-windows-x64.zip) |
+| **Linux** | Wayland · Arch (x86_64) · Ubuntu / Debian (amd64 / arm64) | [Arch `.pkg.tar.zst` & Ubuntu/Debian `.deb`](https://github.com/Buddleek/tailremote-my/releases/latest) · [支持矩阵](../../linux/README.md) |
 
 1. **安装被控端**：macOS 将 **TailRemote.app** 拖入 `/Applications` 并授予**屏幕录制**与**辅助功能**权限；Windows 运行单文件安装程序（详见 [windows/README.md](../../windows/README.md)）；Linux (Wayland) 安装 `.pkg.tar.zst` 或 `.deb` 包并启用 `tailremote-host.service`（完整支持矩阵见 [linux/README.md](../../linux/README.md)）。
-2. **开启 HTTPS 证书**：在 [Tailscale 控制台](https://login.tailscale.com/admin/dns) 开启 HTTPS 证书；或切换为**局域网 / VPN** 模式，兼容本地局域网、Headscale、NetBird、ZeroTier 或自建 WireGuard。
-3. **打开即连**：在任意浏览器访问 `https://<你的主机名>.ts.net:7443`，或直接扫描 TailRemote 窗口中的二维码；无需安装 TailRemote 控制端（Tailscale 模式需控制设备已接入 tailnet，局域网 / VPN 模式直接打开）。
+2. **加入 NetBird 网络**：在被控端和控制设备上都安装 [NetBird](https://netbird.io)，登录同一个 NetBird 网络；也可以切换为**局域网 / VPN** 模式，兼容本地局域网、Headscale、ZeroTier 或自建 WireGuard。无需 Tailscale、无需 `serve` 配置，也无需 HTTPS 证书——被控端直接在本机 NetBird IPv4 的 `7443` 端口提供 HTTP 服务。
+3. **打开即连**：在任意浏览器访问 `http://<你的NetBird-IP>:7443`，或直接扫描 TailRemote 窗口中的二维码；无需安装 TailRemote 控制端（控制设备需已接入同一个 NetBird 网络，或可通过局域网 / VPN 访问被控端）。
 
-> **严格的 Tailscale 权限 / 防火墙：** Web 界面使用 `tcp:7443`，WebRTC 媒体使用临时点对点 UDP（`udp:*`）。请同时放行控制端到被控端的这两个通道，避免 ICE 卡在 `checking`。
+> **ACL 与防火墙说明：** Web 界面使用被控端 NetBird IP 的 `tcp:7443`，WebRTC 媒体使用临时点对点 UDP（`udp:*`）。请在 NetBird 访问策略与系统防火墙中同时放行控制端到被控端的这两个通道，避免 ICE 卡在 `checking`。Windows 安装器会自动添加入站规则 `TailRemote (NetBird)` 放行 TCP 7443。设备发现与设备间请求仅接受来自本机 NetBird IP 与已知 NetBird 对端的连接。
+>
+> 由于 NetBird 通道是 WireGuard 隧道内的明文 HTTP，浏览器可能将 `http://<NetBird-IP>:7443` 视为不安全来源。若剪贴板、指针锁定等功能被拦截，可在 `chrome://flags/#unsafely-treat-insecure-origin-as-secure`（或对应浏览器的同类设置）中添加该来源。
 
 <br />
 
@@ -104,7 +108,7 @@
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="../assets/arch-dark.svg" />
   <source media="(prefers-color-scheme: light)" srcset="../assets/arch-light.svg" />
-  <img src="../assets/arch-dark.svg" width="900" alt="TailRemote 零中转 P2P 架构：任意浏览器通过 Tailscale WireGuard 或局域网以 WebRTC DTLS/SRTP 直连 macOS、Windows 或 Linux 被控端，无需云端中转服务器" />
+  <img src="../assets/arch-dark.svg" width="900" alt="TailRemote 零中转 P2P 架构：任意浏览器通过 NetBird WireGuard 或局域网以 WebRTC DTLS/SRTP 直连 macOS、Windows 或 Linux 被控端，无需云端中转服务器" />
 </picture>
 <br /><br />
 <picture>
@@ -130,7 +134,7 @@ macOS、Windows 和 Linux 均内置纯文本输出的 `tailremote` CLI，方便�
 ```sh
 tailremote start                                           # 静默启动被控端并输出访问链接 (Linux: tailremote up)
 tailremote status                                          # 查询链接、显示器、权限、会话与在线节点
-tailremote wake <peer|mac>                                 # 通过局域网或 Tailnet 中继唤醒休眠节点 (macOS / Windows)
+tailremote wake <peer|mac>                                 # 通过局域网或 NetBird 中继唤醒休眠节点 (macOS / Windows)
 tailremote display add --width 1920 --height 1080 --hidpi  # 创建 2x HiDPI 虚拟显示器 (macOS)
 tailremote stop                                            # 停止被控端 (Linux: systemctl --user stop tailremote-host.service)
 ```
@@ -161,7 +165,7 @@ Apple 公证（`macos/release.sh`）、基准测试与端到端测试指南见 *
 
 ## 理念
 
-TailRemote 是一个**独立维护的开源项目**（开放源码，不接受外部贡献），代码库由作者严格把控与维护，因此不需要也不接受外部 Pull Request 以及代码补丁或实现建议（外部 PR 会自动关闭）。真正有帮助的参与方式是提交 [Issue](https://github.com/LewisOrton/tailremote/issues)，提供清晰的 Bug 报告与复现步骤、测试用例、真实环境诊断信息（如 `tailremote status`）或功能与设计方向建议。
+TailRemote 是一个**独立维护的开源项目**（开放源码，不接受外部贡献），代码库由作者严格把控与维护，因此不需要也不接受外部 Pull Request 以及代码补丁或实现建议（外部 PR 会自动关闭）。真正有帮助的参与方式是提交 [Issue](https://github.com/Buddleek/tailremote-my/issues)，提供清晰的 Bug 报告与复现步骤、测试用例、真实环境诊断信息（如 `tailremote status`）或功能与设计方向建议。
 
 <br />
 
@@ -176,8 +180,8 @@ TailRemote 是一个**独立维护的开源项目**（开放源码，不接受�
 <div align="center">
 
 <sub>
-基于 <a href="../../LICENSE">AGPL-3.0</a> 协议开源 · <a href="../../SECURITY.md">安全策略</a> · <a href="../../THIRD_PARTY_LICENSES.md">第三方许可</a> · 与 Tailscale Inc. 无隶属关系<br />
-由 <a href="https://lewiso.com/about">Lewis Orton</a> 构建 · <a href="https://buymeacoffee.com/lewisorton">赞助支持</a>
+基于 <a href="../../LICENSE">AGPL-3.0</a> 协议开源 · <a href="../../SECURITY.md">安全策略</a> · <a href="../../THIRD_PARTY_LICENSES.md">第三方许可</a> · 与 Tailscale Inc. 及 NetBird GmbH 均无隶属关系<br />
+由 <a href="https://lewiso.com/about">Lewis Orton</a> 构建 · <a href="https://buymeacoffee.com/lewisorton">赞助支持</a> · NetBird 版 Fork 由 <a href="https://github.com/Buddleek">Buddleek</a> 维护
 </sub>
 
 </div>

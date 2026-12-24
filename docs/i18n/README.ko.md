@@ -6,11 +6,13 @@
 
 # TailRemote
 
-**가장 빠른 원격 데스크톱. Tailscale·LAN 기반 0.5 MB 네이티브 호스트 (macOS · Windows · Linux).**
+**가장 빠른 원격 데스크톱. NetBird·LAN 기반 0.5 MB 네이티브 호스트 (macOS · Windows · Linux).**
 
 **[네이티브 앱: iPad · Android · 데스크톱 & Steam Deck(Steam) · TestFlight 신청 →](https://tailremote.com/ko/apps)**
 
 **[웹사이트](https://tailremote.com/ko)** &nbsp;·&nbsp; **[문서](https://tailremote.com/ko/docs)** &nbsp;·&nbsp; **[벤치마크 1위](https://tailremote.com/blog/fastest-remote-desktop-benchmark)** &nbsp;·&nbsp; **[Mac 벤치마크](https://tailremote.com/blog/best-remote-desktop-for-mac-benchmark)** &nbsp;·&nbsp; **[후원](https://buymeacoffee.com/lewisorton)**
+
+> **Fork 안내:** 이 저장소는 [LewisOrton/tailremote](https://github.com/LewisOrton/tailremote)의 fork로, 기존 Tailscale Serve HTTPS 채널을 **NetBird 가상 IPv4 직접 연결(HTTP)** 로 교체했습니다. 호스트는 자신의 NetBird 주소에서 평문 HTTP를 제공하고(`http://<netbird-ip>:7443`) 소스 IP로 피어를 인증합니다. Tailscale, MagicDNS, HTTPS 인증서가 필요 없습니다. 빌드 산출물과 업데이트 확인은 이 fork의 [Releases](https://github.com/Buddleek/tailremote-my/releases)를 사용합니다.
 
 <sub>
 <a href="../../README.md">English</a> ·
@@ -47,22 +49,24 @@
 AI 에이전트에게 설치를 맡겨 보세요:
 
 ```text
-https://tailremote.com/SKILL.md 를 읽고 이 컴퓨터에 TailRemote를 설치해 주세요.
+https://raw.githubusercontent.com/Buddleek/tailremote-my/main/SKILL.md 를 읽고 이 컴퓨터에 TailRemote를 설치해 주세요.
 ```
 
 또는 기존 방식대로 직접 설치하려면:
 
 | 플랫폼 | 요구 사항 | 직접 다운로드 |
 | :--- | :--- | :--- |
-| **macOS** | macOS 13.0+ (Apple Silicon) | [TailRemote-arm64.dmg](https://github.com/LewisOrton/tailremote/releases/latest/download/TailRemote-arm64.dmg) (0.57 MB) · [R2 미러](https://dl.tailremote.com/releases/latest/TailRemote-arm64.dmg) |
-| **Windows** | Windows 10 / 11 (x64) | [TailRemote-windows-x64-setup.exe](https://github.com/LewisOrton/tailremote/releases/latest/download/TailRemote-windows-x64-setup.exe) (0.53 MB) · [포터블 .zip](https://github.com/LewisOrton/tailremote/releases/latest/download/TailRemote-windows-x64.zip) · [R2 미러](https://dl.tailremote.com/releases/latest/TailRemote-windows-x64-setup.exe) |
-| **Linux** | Wayland · Arch (x86_64) · Ubuntu / Debian (amd64 / arm64) | [Arch `.pkg.tar.zst` & Ubuntu/Debian `.deb`](https://github.com/LewisOrton/tailremote/releases/latest) (~0.30 MB) · [지원 매트릭스](../../linux/README.md) |
+| **macOS** | macOS 13.0+ (Apple Silicon) | [TailRemote-arm64.dmg](https://github.com/Buddleek/tailremote-my/releases/latest/download/TailRemote-arm64.dmg) |
+| **Windows** | Windows 10 / 11 (x64) | [TailRemote-windows-x64-setup.exe](https://github.com/Buddleek/tailremote-my/releases/latest/download/TailRemote-windows-x64-setup.exe) · [포터블 .zip](https://github.com/Buddleek/tailremote-my/releases/latest/download/TailRemote-windows-x64.zip) |
+| **Linux** | Wayland · Arch (x86_64) · Ubuntu / Debian (amd64 / arm64) | [Arch `.pkg.tar.zst` & Ubuntu/Debian `.deb`](https://github.com/Buddleek/tailremote-my/releases/latest) · [지원 매트릭스](../../linux/README.md) |
 
 1. **호스트 설치** - macOS는 **TailRemote.app**을 `/Applications`로 옮긴 뒤 **화면 기록** 및 **손쉬운 사용** 권한을 허용하고, Windows는 단일 설치 파일을 실행합니다([windows/README.md](../../windows/README.md) 참고). Linux (Wayland)에서는 `.pkg.tar.zst` 또는 `.deb` 패키지를 설치한 뒤 `tailremote-host.service`를 활성화합니다(전체 지원 매트릭스는 [linux/README.md](../../linux/README.md) 참고).
-2. **HTTPS 인증서 활성화** - [Tailscale 관리 콘솔](https://login.tailscale.com/admin/dns)에서 HTTPS 인증서를 켜거나, 로컬 LAN·Headscale·NetBird·ZeroTier·자체 WireGuard 환경에서는 **LAN / VPN** 모드로 전환하세요.
-3. **연결** - 아무 브라우저에서 `https://<your-machine>.ts.net:7443`을 열거나 TailRemote 창의 QR 코드를 스캔하세요. TailRemote 뷰어 앱은 필요 없습니다(Tailscale 모드에서는 기기가 tailnet에 연결되어 있어야 하며 LAN / VPN 모드에서는 바로 열 수 있습니다).
+2. **NetBird 네트워크 가입** - 호스트와 연결할 기기 모두에 [NetBird](https://netbird.io)를 설치하고 같은 NetBird 네트워크에 로그인하세요(로컬 LAN·Headscale·ZeroTier·자체 WireGuard 환경에서는 **LAN / VPN** 모드도 사용할 수 있습니다). Tailscale, `serve` 설정, HTTPS 인증서는 필요 없습니다. 호스트는 자신의 NetBird IPv4 주소 `7443` 포트에서 평문 HTTP로 대기합니다.
+3. **연결** - 아무 브라우저에서 `http://<netbird-ip>:7443`을 열거나 TailRemote 창의 QR 코드를 스캔하세요. TailRemote 뷰어 앱은 필요 없습니다(뷰어 기기는 같은 NetBird 네트워크에 있거나 LAN / VPN을 통해 호스트에 접근할 수 있어야 합니다).
 
-> **엄격한 Tailscale 권한 / 방화벽 환경:** 웹 UI는 `tcp:7443`을, WebRTC 미디어는 임시 P2P UDP(`udp:*`)를 사용합니다. ICE가 `checking`에서 멈추지 않도록 뷰어에서 호스트로의 두 통신을 모두 허용하세요.
+> **ACL 및 방화벽 안내:** 웹 UI는 호스트 NetBird IP의 `tcp:7443`을, WebRTC 미디어는 임시 P2P UDP(`udp:*`)를 사용합니다. ICE가 `checking`에서 멈추지 않도록 NetBird 액세스 정책과 OS 방화벽에서 뷰어에서 호스트로의 두 통신을 모두 허용하세요. Windows에서는 설치 프로그램이 TCP 7443용 인바운드 규칙 `TailRemote (NetBird)`를 자동으로 추가합니다. 피어 검색과 기기 간 요청은 호스트 자체의 NetBird IP와 알려진 NetBird 피어에서만 허용됩니다.
+>
+> NetBird 채널은 NetBird WireGuard 터널 내부의 평문 HTTP이므로 브라우저가 `http://<netbird-ip>:7443`을 안전하지 않은 출처로 간주할 수 있습니다. 클립보드나 포인터 잠금이 차단되면 `chrome://flags/#unsafely-treat-insecure-origin-as-secure`(또는 사용하는 브라우저의 동등한 설정)에 해당 출처를 추가하세요.
 
 <br />
 
@@ -104,7 +108,7 @@ https://tailremote.com/SKILL.md 를 읽고 이 컴퓨터에 TailRemote를 설치
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="../assets/arch-dark.svg" />
   <source media="(prefers-color-scheme: light)" srcset="../assets/arch-light.svg" />
-  <img src="../assets/arch-dark.svg" width="900" alt="TailRemote 제로 릴레이 P2P 아키텍처: 별도 클라우드 서버 없이 모든 브라우저가 Tailscale WireGuard 또는 LAN을 통해 macOS·Windows·Linux 호스트에 WebRTC DTLS/SRTP로 직접 연결" />
+  <img src="../assets/arch-dark.svg" width="900" alt="TailRemote 제로 릴레이 P2P 아키텍처: 별도 클라우드 서버 없이 모든 브라우저가 NetBird WireGuard 또는 LAN을 통해 macOS·Windows·Linux 호스트에 WebRTC DTLS/SRTP로 직접 연결" />
 </picture>
 <br /><br />
 <picture>
@@ -130,7 +134,7 @@ macOS, Windows, Linux 모두 사람과 AI 에이전트가 바로 읽을 수 있�
 ```sh
 tailremote start                                           # 호스트를 조용히 시작하고 URL 출력 (Linux: tailremote up)
 tailremote status                                          # URL, 디스플레이, 권한, 세션 및 온라인 피어 조회
-tailremote wake <peer|mac>                                 # LAN 또는 Tailnet 릴레이로 절전 중인 피어 깨우기 (macOS / Windows)
+tailremote wake <peer|mac>                                 # LAN 또는 NetBird 릴레이로 절전 중인 피어 깨우기 (macOS / Windows)
 tailremote display add --width 1920 --height 1080 --hidpi  # 2x HiDPI 가상 디스플레이 생성 (macOS)
 tailremote stop                                            # 호스트 중지 (Linux: systemctl --user stop tailremote-host.service)
 ```
@@ -161,7 +165,7 @@ Apple 공증(`macos/release.sh`), 벤치마크, E2E 테스트 방법은 **[docs/
 
 ## 철학
 
-TailRemote는 클린룸 방식으로 유지되는 **오픈소스 프로젝트**이지만 외부 코드 기여(Open Contribution)는 받지 않습니다. 외부 Pull Request나 코드 패치·구현 제안은 받지 않으며(외부 PR은 자동으로 닫힙니다), 재현 단계가 포함된 명확한 버그 리포트, 테스트 케이스, `tailremote status`를 포함한 실제 환경 진단 정보, 기능 및 설계 방향 제안을 [Issue](https://github.com/LewisOrton/tailremote/issues)로 남겨 주시면 큰 도움이 됩니다.
+TailRemote는 클린룸 방식으로 유지되는 **오픈소스 프로젝트**이지만 외부 코드 기여(Open Contribution)는 받지 않습니다. 외부 Pull Request나 코드 패치·구현 제안은 받지 않으며(외부 PR은 자동으로 닫힙니다), 재현 단계가 포함된 명확한 버그 리포트, 테스트 케이스, `tailremote status`를 포함한 실제 환경 진단 정보, 기능 및 설계 방향 제안을 [Issue](https://github.com/Buddleek/tailremote-my/issues)로 남겨 주시면 큰 도움이 됩니다.
 
 <br />
 
@@ -176,8 +180,8 @@ TailRemote가 유료 원격 데스크톱 구독을 대체하거나 도움이 되
 <div align="center">
 
 <sub>
-<a href="../../LICENSE">AGPL-3.0</a> 라이선스 · <a href="../../SECURITY.md">보안</a> · <a href="../../THIRD_PARTY_LICENSES.md">서드파티 라이선스</a> · Tailscale Inc.와 제휴 관계가 아닙니다<br />
-Built by <a href="https://lewiso.com/about">Lewis Orton</a> · <a href="https://buymeacoffee.com/lewisorton">후원하기</a>
+<a href="../../LICENSE">AGPL-3.0</a> 라이선스 · <a href="../../SECURITY.md">보안</a> · <a href="../../THIRD_PARTY_LICENSES.md">서드파티 라이선스</a> · Tailscale Inc. 및 NetBird GmbH와 제휴 관계가 아닙니다<br />
+Built by <a href="https://lewiso.com/about">Lewis Orton</a> · <a href="https://buymeacoffee.com/lewisorton">후원하기</a> · NetBird 버전 Fork 유지보수: <a href="https://github.com/Buddleek">Buddleek</a>
 </sub>
 
 </div>
