@@ -535,6 +535,17 @@ jobs:
           (cd latest-aliases && shopt -s nullglob && for f in TailRemote-* tailremote-*; do sha256sum "$f" > "${f}.sha256"; done)
           ls -la release-artifacts latest-aliases
 
+      - name: Generate update manifest (latest.json)
+        env:
+          RELEASE_NOTES: ${{ inputs.notes || format('TailRemote {0}', needs.meta.outputs.tag) }}
+        run: |
+          V="${{ needs.meta.outputs.version }}"
+          node scripts/generate-latest-json.mjs --version "$V" \
+            --repo "${{ github.repository }}" \
+            --artifacts-dir release-artifacts \
+            --notes "$RELEASE_NOTES" \
+            --output release-artifacts/latest.json
+
       - name: Create GitHub Release
         env:
           GH_TOKEN: ${{ github.token }}
