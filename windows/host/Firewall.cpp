@@ -19,6 +19,8 @@ using Microsoft::WRL::ComPtr;
 constexpr wchar_t kLegacyRuleName[] = L"TailRemote";
 constexpr wchar_t kUdpRuleName[] = L"TailRemote (UDP)";
 constexpr wchar_t kTcpRuleName[] = L"TailRemote (TCP)";
+constexpr wchar_t kMeshRuleName[] = L"TailRemote (NetBird)";
+constexpr wchar_t kMeshTcpPorts[] = L"7443";
 constexpr long kAllProfiles =
     NET_FW_PROFILE2_DOMAIN | NET_FW_PROFILE2_PRIVATE | NET_FW_PROFILE2_PUBLIC;
 
@@ -212,7 +214,8 @@ bool isOwnedFirewallRuleName(std::wstring_view name) {
     const std::wstring s(name);
     return _wcsicmp(s.c_str(), kLegacyRuleName) == 0 ||
            _wcsicmp(s.c_str(), kUdpRuleName) == 0 ||
-           _wcsicmp(s.c_str(), kTcpRuleName) == 0;
+           _wcsicmp(s.c_str(), kTcpRuleName) == 0 ||
+           _wcsicmp(s.c_str(), kMeshRuleName) == 0;
 }
 
 std::wstring formatDirectTcpLocalPorts(uint16_t port) {
@@ -252,6 +255,8 @@ bool ensureFirewallRules(const std::wstring& programPath, std::optional<uint16_t
     int udpTotal = 0;
     int tcpMatches = 0;
     int tcpTotal = 0;
+    int meshMatches = 0;
+    int meshTotal = 0;
     bool hasLegacy = false;
 
     ComPtr<IUnknown> unk;
@@ -278,6 +283,11 @@ bool ensureFirewallRules(const std::wstring& programPath, std::optional<uint16_t
                                     ruleMatches(rule.Get(), target, NET_FW_IP_PROTOCOL_TCP, tcpPortStr)) {
                                     ++tcpMatches;
                                 }
+                            } else if (_wcsicmp(name, kMeshRuleName) == 0) {
+                                ++meshTotal;
+                                if (ruleMatches(rule.Get(), target, NET_FW_IP_PROTOCOL_TCP, kMeshTcpPorts)) {
+                                    ++meshMatches;
+                                }
                             }
                         }
                     }
@@ -300,6 +310,10 @@ bool ensureFirewallRules(const std::wstring& programPath, std::optional<uint16_t
     } else if (tcpTotal != 1 || tcpMatches != 1) {
         removeRulesByName(rules.Get(), kTcpRuleName);
         ok = addAllowRule(rules.Get(), kTcpRuleName, target, NET_FW_IP_PROTOCOL_TCP, tcpPortStr) && ok;
+    }
+    if (meshTotal != 1 || meshMatches != 1) {
+        removeRulesByName(rules.Get(), kMeshRuleName);
+        ok = addAllowRule(rules.Get(), kMeshRuleName, target, NET_FW_IP_PROTOCOL_TCP, kMeshTcpPorts) && ok;
     }
     return ok;
 }
@@ -332,6 +346,7 @@ bool removeFirewallRules() {
     removeRulesByName(rules.Get(), kLegacyRuleName);
     removeRulesByName(rules.Get(), kUdpRuleName);
     removeRulesByName(rules.Get(), kTcpRuleName);
+    removeRulesByName(rules.Get(), kMeshRuleName);
     return true;
 }
 

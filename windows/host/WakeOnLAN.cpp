@@ -90,14 +90,14 @@ bool relayWakeHttp(const std::string& dns, std::string_view mac, std::string_vie
     bodyDoc.root().set("mac", mac);
     if (!broadcast.empty()) bodyDoc.root().set("broadcast", broadcast);
     std::string body = bodyDoc.dump();
-    std::wstring headers = L"Origin: https://" + hostW + L":7443\r\nContent-Type: application/json\r\n";
+    std::wstring headers = L"Origin: http://" + hostW + L":7443\r\nContent-Type: application/json\r\n";
 
     tv::http::RequestOptions opts;
     opts.method = L"POST";
     opts.path = L"/api/wake";
     opts.headers = headers.c_str();
     opts.body = body;
-    opts.secure = true;
+    opts.secure = false;
     opts.maxBytes = 32768;
     auto resp = tv::http::requestDirect(hostW.c_str(), 7443, opts, 2000, 2000, 3000, 5000);
     if (!resp.transportOk) {
@@ -433,7 +433,7 @@ WakeResult wakeInterfaces(const std::vector<LanInterface>& interfaces, std::stri
         for (const auto& peer : onlinePeers) {
             if (!peer.available || peer.dns.empty() || !matchesSubnet(peer.lan, iface.subnet, iface.ip)) continue;
             std::string via, err;
-            if (relayWakeHttp(peer.dns, iface.mac, bcast, via, err)) {
+            if (relayWakeHttp(peer.ips.empty() ? peer.dns : peer.ips.front(), iface.mac, bcast, via, err)) {
                 return {true, true, iface.mac, via.empty() ? (peer.name.empty() ? peer.dns : peer.name) : std::move(via), {}, 200};
             }
             lastErr = std::move(err);

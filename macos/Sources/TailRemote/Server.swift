@@ -94,6 +94,11 @@ actor HostHTTPServer {
     var directConfig = DirectNetworkConfig()
     private var directBoundPort: UInt16 = 0
     private var directGeneration: UInt64 = 0
+    private var meshListener: TailHTTPServer?
+    private var meshTask: Task<Void, Never>?
+    private var meshBoundIP: String?
+    private var meshAllowedPeers: Set<String> = []
+    private var meshGeneration: UInt64 = 0
     var authFailures: [String: [Date]] = [:]
 
     private let webRoot: URL
@@ -202,6 +207,7 @@ actor HostHTTPServer {
         remoteOrigin = nil
         remoteAvailable = false
         await stopDirect()
+        await stopMesh()
         await listener.stop()
         if persistedLocalKey, let localKeyURL {
             LocalKeyStore.remove(at: localKeyURL, matching: localKey)
@@ -302,6 +308,92 @@ actor HostHTTPServer {
             await server.stop()
         }
         task?.cancel()
+    }
+
+    // MARK: - NetBird Direct Listener
+
+    func configureNetBird(ip: String?, port: UInt16 = TSAccess.remotePort, allowedPeers: Set<String>) async throws {
+        meshGeneration &+= 1
+        let gen = meshGeneration
+        guard let ip, !ip.isEmpty else {
+            await stopMesh()
+            return
+        }
+        let selfIP = DirectNetwork.normalizeMappedIPv4(TSAccess.stripCIDR(ip))
+        let allowed = Set(allowedPeers.map { DirectNetwork.normalizeMappedIPv4(TSAccess.stripCIDR($0)) })
+            .union([selfIP])
+        if let meshListener, meshBoundIP == selfIP, meshAllowedPeers == allowed,
+           await meshListener.listeningPort != nil {
+            return
+        }
+        guard gen == meshGeneration else { return }
+
+        let newServer = TailHTTPServer(host: selfIP, port: port, reuse: true, pacer: pacer)
+        let newTask = Task {
+            do { try await newServer.run { request in await self.httpResponseMesh(to: request) } }
+            catch is CancellationError { }
+            catch {
+                NSLog("TailRemote NetBird HTTP: %@", error.localizedDescription)
+            }
+        }
+        do {
+            try await newServer.waitUntilListening()
+        } catch {
+            await newServer.stop()
+            newTask.cancel()
+            throw error
+        }
+        guard gen == meshGeneration else {
+            await newServer.stop()
+            newTask.cancel()
+            return
+        }
+
+        let oldServer = meshListener
+        let oldTask = meshTask
+        meshListener = newServer
+        meshTask = newTask
+        meshBoundIP = selfIP
+        meshAllowedPeers = allowed
+
+        if let oldServer {
+            await oldServer.stop()
+        }
+        oldTask?.cancel()
+    }
+
+    private func stopMesh() async {
+        meshGeneration &+= 1
+        let server = meshListener
+        let task = meshTask
+        meshListener = nil
+        meshTask = nil
+        meshBoundIP = nil
+        meshAllowedPeers = []
+        if let server {
+            await server.stop()
+        }
+        task?.cancel()
+    }
+
+    private func httpResponseMesh(to request: HTTPRequest) async -> HostResponse {
+        let headers = request.headers
+        guard headers["tailscale-funnel-request"] == nil,
+              let host = headers["host"], !host.isEmpty else {
+            return .error("NetBird connection required.", status: 403)
+        }
+        // Bound directly to the local NetBird IPv4: trust only the TCP source address.
+        let normalizedIP = DirectNetwork.normalizeMappedIPv4(request.clientIP)
+        guard meshAllowedPeers.contains(normalizedIP) else {
+            return .error("Unknown NetBird peer.", status: 403)
+        }
+        let origin = "http://" + host
+        if request.method != "GET" && request.method != "HEAD",
+           !originMatches(headers["origin"], expected: origin) {
+            return .error("Open this action from TailRemote.", status: 403)
+        }
+        return await response(to: request, local: false, direct: false, origin: origin,
+                              clientIP: normalizedIP, hostHeader: host)
     }
 
     // MARK: - Loopback & Tailscale Serve Handler

@@ -101,6 +101,7 @@ std::string peerIP(const Req& req);
 std::string directPeerIP(const Req& req);
 bool isDirectCookieValid(const Req& req, const std::string& token);
 void registerTailnetAuth(http::Server& server, HostState& state);
+void registerNetBirdAuth(http::Server& server, HostState& state);
 void registerDirectAuth(http::Server& srv, HostState& state);
 void expireAuthFailures(HostState& state);
 void registerSessionRoutes(http::Server& srv, bool isDirect, HostState& state);

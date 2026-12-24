@@ -285,6 +285,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             await server.setRemoteURL(access.url)
             host.access = access
             host.networkError = access.online ? nil : TSAccess.AccessError.reconnecting.errorDescription
+            let selfIP = access.addresses.first
+            let peerIPs = Set(access.peers.compactMap { $0.TailscaleIPs?.first })
+            do {
+                try await server.configureNetBird(ip: selfIP, allowedPeers: peerIPs)
+            } catch {
+                await server.configureNetBird(ip: nil, allowedPeers: [])
+                NSLog("TailRemote NetBird listener: %@", error.localizedDescription)
+            }
         } catch is CancellationError {
             return isTailnetOnline
         } catch {
@@ -294,6 +302,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             } else {
                 await server.setRemoteURL(nil)
             }
+            await server.configureNetBird(ip: nil, allowedPeers: [])
             host.access = nil
             host.networkError = error.localizedDescription
             if logErrors {
@@ -624,12 +633,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
                 case .failure(let error):
                     presentError(error)
                 case .success(let nodes):
-                    guard let node = nodes.first(where: { $0.ID == id && $0.Online }),
-                          let url = node.url else {
+                    guard let node = nodes.first(where: { $0.ID == id }) else {
                         presentError(CocoaError(.fileNoSuchFile))
                         return
                     }
                     let matchedPeer = self.peers.first { $0.id == id }
+                    guard let url = matchedPeer?.url ?? node.url else {
+                        presentError(CocoaError(.fileNoSuchFile))
+                        return
+                    }
                     let peerName = matchedPeer?.name ?? fallbackTitle
                     self.openViewerURL(url, peerName: peerName) { [weak self] openResult in
                         guard let self else { return }

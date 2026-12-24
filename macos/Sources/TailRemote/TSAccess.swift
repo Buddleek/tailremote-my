@@ -1,9 +1,8 @@
 import Darwin
 import Foundation
 import os
-import Security
 
-/// TailRemote receives HTTPS signaling through a private Tailscale Serve route.
+/// TailRemote receives HTTP signaling directly on the local NetBird IPv4:7443.
 /// The media socket is negotiated separately using the host's tailnet address.
 struct TSAccess: Sendable {
     static let localPort: UInt16 = 17581
@@ -116,24 +115,25 @@ struct TSAccess: Sendable {
 
         init?(dictionary dict: [String: Any]) {
             guard let id = dict["ID"] as? String,
-                  let dns = dict["DNSName"] as? String,
-                  let os = dict["OS"] as? String,
-                  let online = JSONObject.bool(dict, "Online") else { return nil }
+                  let dns = dict["DNSName"] as? String else { return nil }
             self.ID = id
             self.HostName = dict["HostName"] as? String
             self.DNSName = dns
-            self.OS = os
-            self.Online = online
+            self.OS = dict["OS"] as? String ?? ""
+            self.Online = JSONObject.bool(dict, "Online") ?? true
             self.Active = JSONObject.bool(dict, "Active")
-            self.TailscaleIPs = dict["TailscaleIPs"] as? [String]
+            self.TailscaleIPs = (dict["TailscaleIPs"] as? [String])?.map(TSAccess.stripCIDR)
             self.CurAddr = dict["CurAddr"] as? String
             self.Relay = dict["Relay"] as? String
             self.LastSeen = dict["LastSeen"] as? String
         }
 
         var url: URL? {
+            if let ip = TailscaleIPs?.first(where: { !$0.isEmpty }), !ip.contains(":") {
+                return URL(string: "http://\(ip):\(TSAccess.remotePort)")
+            }
             let host = DNSName.trimmingCharacters(in: CharacterSet(charactersIn: "."))
-            return host.isEmpty ? nil : URL(string: "https://\(host):\(TSAccess.remotePort)")
+            return host.isEmpty ? nil : URL(string: "http://\(host):\(TSAccess.remotePort)")
         }
 
         var networkPath: String? {
@@ -158,43 +158,83 @@ struct TSAccess: Sendable {
         }
     }
 
+    static func stripCIDR(_ raw: String) -> String {
+        let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard let slash = trimmed.firstIndex(of: "/") else { return trimmed }
+        return String(trimmed[..<slash])
+    }
+
     private struct State {
-        let BackendState: String
-        let TUN: Bool?
+        let daemonStatus: String
+        let online: Bool
         let `Self`: Node?
-        let Peer: [String: Node]?
-        let CertDomains: [String]?
+        let peers: [Node]
 
         init(data: Data) throws {
             let dict = try JSONObject.decode(data)
-            guard let backendState = dict["BackendState"] as? String else {
-                throw AccessError("Unexpected Tailscale status output.")
-            }
-            self.BackendState = backendState
-            self.TUN = JSONObject.bool(dict, "TUN")
-            self.`Self` = (dict["Self"] as? [String: Any]).flatMap(Node.init(dictionary:))
-            if let rawPeers = dict["Peer"] as? [String: Any] {
-                var parsed: [String: Node] = [:]
-                for (k, v) in rawPeers {
-                    if let obj = v as? [String: Any], let node = Node(dictionary: obj) { parsed[k] = node }
-                }
-                self.Peer = parsed
+            let daemon = dict["daemonStatus"] as? String ?? ""
+            self.daemonStatus = daemon
+            let managementConnected = (dict["management"] as? [String: Any])
+                .flatMap { JSONObject.bool($0, "connected") } == true
+                || (dict["management"] as? String) == "Connected"
+            self.online = daemon == "Connected" && managementConnected
+
+            let selfIP = (dict["netbirdIp"] as? String).map(TSAccess.stripCIDR) ?? ""
+            let selfFQDN = (dict["fqdn"] as? String)?
+                .trimmingCharacters(in: CharacterSet(charactersIn: ".")) ?? ""
+            if !selfIP.isEmpty || !selfFQDN.isEmpty {
+                self.`Self` = Node(
+                    ID: selfIP,
+                    HostName: nil,
+                    DNSName: selfFQDN,
+                    OS: "",
+                    Online: true,
+                    Active: nil,
+                    TailscaleIPs: selfIP.isEmpty ? nil : [selfIP],
+                    CurAddr: nil,
+                    Relay: nil,
+                    LastSeen: nil
+                )
             } else {
-                self.Peer = nil
+                self.`Self` = nil
             }
-            self.CertDomains = dict["CertDomains"] as? [String]
+
+            var parsed: [Node] = []
+            if let details = (dict["peers"] as? [String: Any])?["details"] as? [[String: Any]] {
+                for detail in details {
+                    let ip = TSAccess.stripCIDR(detail["netbirdIp"] as? String ?? "")
+                    let fqdn = (detail["fqdn"] as? String)?
+                        .trimmingCharacters(in: CharacterSet(charactersIn: ".")) ?? ""
+                    let id = (detail["publicKey"] as? String).flatMap { !$0.isEmpty ? $0 : nil } ?? ip
+                    guard !id.isEmpty else { continue }
+                    let connectionType = detail["connectionType"] as? String ?? ""
+                    let curAddr = connectionType == "P2P" ? "P2P" : nil
+                    let relay = connectionType == "Relayed" ? "NetBird" : nil
+                    parsed.append(Node(
+                        ID: id,
+                        HostName: nil,
+                        DNSName: fqdn,
+                        OS: "",
+                        Online: true,
+                        Active: relay != nil,
+                        TailscaleIPs: ip.isEmpty ? nil : [ip],
+                        CurAddr: curAddr,
+                        Relay: relay,
+                        LastSeen: detail["lastStatusUpdate"] as? String
+                    ))
+                }
+            }
+            self.peers = parsed
         }
     }
 
     static let defaultCandidatePaths = [
-        "/Applications/Tailscale.app/Contents/MacOS/Tailscale",
-        "/Applications/Tailscale.localized/Tailscale.app/Contents/MacOS/Tailscale",
-        "/opt/homebrew/bin/tailscale",
-        "/usr/local/bin/tailscale"
+        "/usr/local/bin/netbird",
+        "/opt/homebrew/bin/netbird",
+        "/Applications/NetBird.app/Contents/MacOS/netbird"
     ]
 
     private static let executableCache = OSAllocatedUnfairLock<String?>(initialState: nil)
-    private static let tailscaleTeamID = "W5364U7YZB"
     private static let adminGroupID: gid_t = 80
 
     private static func canonicalPath(_ path: String) -> String? {
@@ -225,27 +265,6 @@ struct TSAccess: Sendable {
         return true
     }
 
-    private static func hasValidTailscaleAppSignature(at path: String) -> Bool {
-        var staticCode: SecStaticCode?
-        guard SecStaticCodeCreateWithPath(URL(fileURLWithPath: path) as CFURL, [], &staticCode) == errSecSuccess,
-              let code = staticCode else {
-            return false
-        }
-        var requirement: SecRequirement?
-        guard SecRequirementCreateWithString("anchor apple generic" as CFString, [], &requirement) == errSecSuccess,
-              let req = requirement,
-              SecStaticCodeCheckValidity(code, [], req) == errSecSuccess else {
-            return false
-        }
-        var infoRef: CFDictionary?
-        guard SecCodeCopySigningInformation(code, SecCSFlags(rawValue: kSecCSSigningInformation), &infoRef) == errSecSuccess,
-              let info = infoRef as? [String: Any],
-              let teamID = info[kSecCodeInfoTeamIdentifier as String] as? String else {
-            return false
-        }
-        return teamID == tailscaleTeamID
-    }
-
     static func isTrustedExecutable(at path: String) -> Bool {
         guard path.hasPrefix("/") else { return false }
         let uid = geteuid()
@@ -261,12 +280,7 @@ struct TSAccess: Sendable {
               (st.st_mode & 0o022) == 0 else {
             return false
         }
-        guard hasTrustedParentDirectories(for: resolved, uid: uid) else { return false }
-        if path.hasPrefix("/Applications/Tailscale.app/") ||
-           path.hasPrefix("/Applications/Tailscale.localized/Tailscale.app/") {
-            return hasValidTailscaleAppSignature(at: resolved)
-        }
-        return true
+        return hasTrustedParentDirectories(for: resolved, uid: uid)
     }
 
     static func isInstalled(candidates: [String] = defaultCandidatePaths) -> Bool {
@@ -314,10 +328,10 @@ struct TSAccess: Sendable {
 
     private static func status(_ cli: String) throws -> State {
         let state = try State(data: run(cli, ["status", "--json"]))
-        if state.BackendState == "Starting" {
+        if state.daemonStatus == "Starting" || state.daemonStatus == "Connecting" {
             throw AccessError.reconnecting
         }
-        guard state.BackendState == "Running" else { throw AccessError("Connect to Tailscale.") }
+        guard state.online else { throw AccessError("Connect to NetBird.") }
         return state
     }
 
@@ -346,8 +360,8 @@ struct TSAccess: Sendable {
         guard let clientIP, own.TailscaleIPs?.contains(clientIP) != true else {
             throw PlatformError("This is your own Mac. Choose another desktop from the TailRemote menu.", status: 409)
         }
-        guard let viewer = state.Peer?.values.first(where: { $0.TailscaleIPs?.contains(clientIP) == true }) else {
-            throw AccessError("Could not identify the viewing device on Tailscale.")
+        guard let viewer = state.peers.first(where: { $0.TailscaleIPs?.contains(clientIP) == true }) else {
+            throw AccessError("Could not identify the viewing device on NetBird.")
         }
         let hostIPs = ips.filter { !$0.contains(":") } + ips.filter { $0.contains(":") }
         return Link(hostIPs: hostIPs, viewer: viewer)
@@ -403,7 +417,7 @@ struct TSAccess: Sendable {
 
     static func peersSync() throws -> [Node] {
         let state = try status(executable())
-        return Array((state.Peer ?? [:]).values)
+        return state.peers
     }
 
     static func peers(completion: @escaping @Sendable (Result<[Node], Error>) -> Void) {
@@ -414,33 +428,23 @@ struct TSAccess: Sendable {
 
     static func validateStatus(data: Data, allowOfflineSelf: Bool = false) throws -> ValidatedStatus {
         let state = try State(data: data)
-        if state.BackendState == "Starting" {
+        if state.daemonStatus == "Starting" || state.daemonStatus == "Connecting" {
             throw AccessError.reconnecting
         }
-        guard state.BackendState == "Running" else {
-            throw AccessError("Connect to Tailscale.")
-        }
-        guard state.TUN != false else {
-            throw AccessError.tunRequired
+        guard state.online else {
+            throw AccessError("Connect to NetBird.")
         }
         guard let node = state.Self, let addresses = node.TailscaleIPs,
               !addresses.isEmpty, let url = node.url, let host = url.host else {
-            throw AccessError("A Tailscale address and DNS name are required for HTTPS.")
-        }
-        guard node.Online || allowOfflineSelf else {
-            throw AccessError.reconnecting
-        }
-        let certDomains = state.CertDomains ?? []
-        if node.Online && certDomains.isEmpty {
-            throw AccessError("Enable MagicDNS and HTTPS Certificates in your Tailscale Admin Console (https://login.tailscale.com/admin/dns).")
+            throw AccessError("A NetBird address is required.")
         }
         return ValidatedStatus(
             url: url,
             host: host,
             addresses: addresses,
-            certDomains: certDomains,
-            peers: Array((state.Peer ?? [:]).values),
-            online: node.Online
+            certDomains: [],
+            peers: state.peers,
+            online: true
         )
     }
 
@@ -524,19 +528,7 @@ struct TSAccess: Sendable {
 
     static func configure(cli: String) throws -> TSAccess {
         let validated = try validateStatus(data: run(cli, ["status", "--json"]), allowOfflineSelf: true)
-        let authority = "\(validated.host):\(remotePort)"
-        let config = try JSONObject.decode(run(cli, ["serve", "status", "--json"]))
-        if try evaluateServeConfig(config, authority: authority) == .needsConfigure {
-            guard validated.online else {
-                throw AccessError.reconnectingUnconfigured
-            }
-            _ = try run(
-                cli,
-                ["serve", "--bg", "--https=\(remotePort)", localURL.absoluteString],
-                preservesRemoteOriginOnFailure: false
-            )
-        }
-        return TSAccess(url: validated.url, addresses: validated.addresses, peers: validated.peers, online: validated.online)
+        return TSAccess(url: validated.url, addresses: validated.addresses, peers: validated.peers, online: true)
     }
 
     private static func run(
@@ -547,14 +539,13 @@ struct TSAccess: Sendable {
         let task = Process()
         task.executableURL = URL(fileURLWithPath: executable)
         task.arguments = arguments
-        // Tailscale.app uses TERM to select its CLI when invoked by a GUI app.
         var environment = ProcessInfo.processInfo.environment
         environment["TERM"] = "dumb"
         task.environment = environment
         task.standardInput = FileHandle.nullDevice
         let pipe = Pipe()
         task.standardOutput = pipe
-        // Status is JSON; Tailscale can write version warnings to stderr.
+        // Status is JSON; NetBird can write warnings to stderr.
         let errors = Pipe()
         task.standardError = errors
         do {
@@ -578,7 +569,7 @@ struct TSAccess: Sendable {
             invalidateCachedExecutable(executable)
             let message = String(decoding: detail + output, as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines)
             throw AccessError(
-                message.isEmpty ? "Tailscale exited with code \(task.terminationStatus)." : message,
+                message.isEmpty ? "NetBird exited with code \(task.terminationStatus)." : message,
                 isTransient: true,
                 preservesRemoteOrigin: preservesRemoteOriginOnFailure
             )

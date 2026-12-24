@@ -73,7 +73,7 @@ enum PeerDiscovery {
         switchDirection: Bool,
         completion: @escaping @Sendable (Error?) -> Void
     ) {
-        guard ["macOS", "windows", "linux"].contains(viewer.OS), let url = viewer.url else {
+        guard let url = viewer.url else {
             completion(nil)
             return
         }
@@ -355,7 +355,6 @@ enum PeerDiscovery {
                     return
                 }
             }
-            let desktopNodes = nodes.filter { ["macOS", "windows", "linux"].contains($0.OS) }
             let cachedWOL = WakeOnLAN.loadCachedPeers(from: wolCacheURL)
             final class Collector: @unchecked Sendable {
                 let lock = NSLock()
@@ -375,13 +374,13 @@ enum PeerDiscovery {
                 }
             }
 
-            for node in desktopNodes {
+            for node in nodes {
                 let cached = cachedWOL[node.ID]
-                if node.Online, let url = node.url {
+                if let url = node.url {
                     group.enter()
                     let request = URLRequest(url: url.appendingPathComponent("api/device"),
                                              cachePolicy: .reloadIgnoringLocalCacheData,
-                                             timeoutInterval: 2)
+                                             timeoutInterval: 2.5)
                     let started = CFAbsoluteTimeGetCurrent()
                     directSession.dataTask(with: request) { data, response, _ in
                         if let data, let response {
@@ -434,7 +433,7 @@ enum PeerDiscovery {
         return peers.map { peer in
             let node = nodesByID[peer.id]
             let dns = (node?.DNSName ?? "").trimmingCharacters(in: CharacterSet(charactersIn: "."))
-            let urlStr = peer.url?.absoluteString ?? (dns.isEmpty ? "" : "https://\(dns):\(TSAccess.remotePort)")
+            let urlStr = peer.url?.absoluteString ?? (dns.isEmpty ? "" : "http://\(dns):\(TSAccess.remotePort)")
             var row: [String: Any] = [
                 "id": peer.id,
                 "name": peer.name,

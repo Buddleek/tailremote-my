@@ -281,7 +281,7 @@ void registerCommonRoutes(http::Server& srv, bool isDirect, HostState& state) {
         payload.set("name", deviceName())
                .set("platform", "windows")
                .set("deviceType", deviceType())
-               .set("url", netAuthority.empty() ? std::string() : "https://" + netAuthority)
+               .set("url", netAuthority.empty() ? std::string() : "http://" + netAuthority)
                .set("screenRecording", !outputs.empty())
                .set("accessibility", true);
         auto codecs = payload.addArr("codecs");

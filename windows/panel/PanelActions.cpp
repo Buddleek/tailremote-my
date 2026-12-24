@@ -439,7 +439,9 @@ void connectPeer(size_t i) {
         armCooldown(600);
         return;
     }
-    auto url = L"https://" + peers[i].dns + L":7443";
+    auto url = !peers[i].url.empty()
+        ? peers[i].url
+        : (peers[i].dns.empty() ? std::wstring() : (L"http://" + peers[i].dns + L":7443"));
     if (openUrl(url, /*appMode=*/true)) {
         armCooldown(3000);
     } else {

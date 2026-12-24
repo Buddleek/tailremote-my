@@ -24,7 +24,8 @@ std::string peerIP(const Req& req) {
     auto chain = req.get_header_value("X-Forwarded-For");
     auto pos = chain.find_last_of(',');
     if (pos != std::string::npos) chain.erase(0, pos + 1);
-    return trim(chain);
+    auto ip = trim(chain);
+    return ip.empty() ? directPeerIP(req) : ip;
 }
 std::string directPeerIP(const Req& req) {
     return req.remote_addr.empty() ? "unknown" : req.remote_addr;
@@ -272,6 +273,37 @@ void registerTailnetAuth(http::Server& server, HostState& state) {
         if (!allowed || r.has_header("Tailscale-Funnel-Request") ||
             (r.method != "GET" && r.method != "HEAD" && r.get_header_value("Origin") != (hostLocal ? "http://" : "https://") + host)) {
             replyError(res, "Private same-origin connection required", 403);
+            return http::Server::HandlerResponse::Handled;
+        }
+        if (!checkBodyLimit(r, res)) {
+            return http::Server::HandlerResponse::Handled;
+        }
+        return http::Server::HandlerResponse::Unhandled;
+    });
+}
+
+void registerNetBirdAuth(http::Server& server, HostState& state) {
+    server.set_pre_routing_handler([&state](const Req& r, Res& res) {
+        auto host = r.get_header_value("Host");
+        if (r.has_header("Tailscale-Funnel-Request") || host.empty()) {
+            replyError(res, "NetBird connection required", 403);
+            return http::Server::HandlerResponse::Handled;
+        }
+        // Bound directly to the local NetBird IPv4: trust only the TCP source address.
+        const std::string ip = directPeerIP(r);
+        bool allowed = false;
+        {
+            std::lock_guard lock(state.mutex);
+            if (std::find(state.net.selfIps.begin(), state.net.selfIps.end(), ip) != state.net.selfIps.end()) {
+                allowed = true;
+            } else {
+                for (const auto& p : state.net.peers)
+                    if (std::find(p.ips.begin(), p.ips.end(), ip) != p.ips.end()) { allowed = true; break; }
+            }
+        }
+        if (!allowed || (r.method != "GET" && r.method != "HEAD" &&
+                         r.get_header_value("Origin") != "http://" + host)) {
+            replyError(res, "Private same-origin NetBird connection required", 403);
             return http::Server::HandlerResponse::Handled;
         }
         if (!checkBodyLimit(r, res)) {

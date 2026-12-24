@@ -12,7 +12,7 @@
 namespace tv {
 namespace {
 const tv::http::Session& sharedSession() {
-    static const tv::http::Session session(true, 1500, 1500, 2000, 2000);
+    static const tv::http::Session session(true, 2500, 2500, 2500, 2500);
     return session;
 }
 bool validDns(const std::string& dns) {
@@ -20,12 +20,12 @@ bool validDns(const std::string& dns) {
            dns.find_first_not_of("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789.-") == std::string::npos;
 }
 JsonDoc requestOnConnection(const tv::http::Connection& connect, const std::wstring& host, const wchar_t* path, bool post) {
-    auto origin = L"Origin: https://" + host + L":7443\r\n";
+    auto origin = L"Origin: http://" + host + L":7443\r\n";
     tv::http::RequestOptions opts;
     opts.method = post ? L"POST" : L"GET";
     opts.path = path;
     opts.headers = post ? origin.c_str() : nullptr;
-    opts.secure = true;
+    opts.secure = false;
     opts.maxBytes = 32768;
     auto resp = connect.send(opts);
     if (!resp.transportOk || resp.truncated || resp.status != 200) return {};
@@ -33,18 +33,19 @@ JsonDoc requestOnConnection(const tv::http::Connection& connect, const std::wstr
 }
 JsonDoc request(const std::string& dns, const wchar_t* path, bool post) {
     if (!validDns(dns)) return {};
+    std::string target = dns;
+    auto latest = readTailnet();
+    if (latest.ok()) {
+        for (const auto& p : latest.net.peers) {
+            if (p.dns == dns && !p.ips.empty()) { target = p.ips.front(); break; }
+        }
+    }
     const auto& session = sharedSession();
     if (!session) return {};
-    std::wstring name(dns.begin(), dns.end());
+    std::wstring name(target.begin(), target.end());
     auto connect = session.connect(name.c_str(), 7443);
     if (!connect) return {};
     return requestOnConnection(connect, name, path, post);
-}
-bool isDesktopOs(const std::string& os) {
-    std::string low;
-    low.reserve(os.size());
-    for (unsigned char c : os) low.push_back(static_cast<char>(std::tolower(c)));
-    return low == "macos" || low == "windows" || low == "linux";
 }
 void sortPeersByName(std::vector<TailnetPeer>& list) {
     auto lessIgnoreCase = [](const std::string& a, const std::string& b) {
@@ -70,7 +71,7 @@ std::vector<TailnetPeer> availableDesktops(
     std::vector<TailnetPeer> desktopPeers;
     desktopPeers.reserve(peers.size());
     for (const auto& p : peers) {
-        if (p.online && isDesktopOs(p.os) && validDns(p.dns)) {
+        if (!p.ips.empty()) {
             desktopPeers.push_back(p);
         }
     }
@@ -79,7 +80,8 @@ std::vector<TailnetPeer> availableDesktops(
     auto probePeer = [streaming](const TailnetPeer& peer) -> std::optional<TailnetPeer> {
         const auto& session = sharedSession();
         if (!session) return std::nullopt;
-        std::wstring name(peer.dns.begin(), peer.dns.end());
+        const std::string& targetIp = peer.ips.front();
+        std::wstring name(targetIp.begin(), targetIp.end());
         auto connect = session.connect(name.c_str(), 7443);
         if (!connect) return std::nullopt;
         const auto started = std::chrono::steady_clock::now();
@@ -105,7 +107,7 @@ std::vector<TailnetPeer> availableDesktops(
             out.name = resolvePeerDisplayName(rawName, peer.dns, peer.hostName);
             out.dns = peer.dns;
             out.os = peer.os;
-            out.url = "https://" + peer.dns + ":7443";
+            out.url = "http://" + targetIp + ":7443";
             out.deviceType = response.root().str("deviceType", "laptop") == "desktop" ? "desktop" : "laptop";
             out.available = true;
             out.viewing = viewing;
@@ -202,11 +204,13 @@ std::vector<TailnetPeer> availableDesktops(
             TailnetPeer offline;
             offline.id = c.id.empty() ? c.dns : c.id;
             std::string matchedDns = c.dns;
+            std::string matchedIp;
             std::string matchedHostName;
             for (const auto& p : peers) {
                 if ((!c.id.empty() && p.id == c.id) || (!c.dns.empty() && p.dns == c.dns)) {
                     offline.lastSeen = p.lastSeen;
                     if (!p.dns.empty()) matchedDns = p.dns;
+                    if (!p.ips.empty()) matchedIp = p.ips.front();
                     matchedHostName = p.hostName;
                     break;
                 }
@@ -217,7 +221,7 @@ std::vector<TailnetPeer> availableDesktops(
                 : (matchedDns.empty() && matchedHostName.empty() ? c.name : std::string{});
             offline.name = resolvePeerDisplayName(rawHost, matchedDns, matchedHostName);
             offline.dns = matchedDns;
-            offline.url = matchedDns.empty() ? std::string() : ("https://" + matchedDns + ":7443");
+            offline.url = matchedIp.empty() ? std::string() : ("http://" + matchedIp + ":7443");
             offline.deviceType = c.deviceType.empty() ? "laptop" : c.deviceType;
             offline.online = false;
             offline.available = false;

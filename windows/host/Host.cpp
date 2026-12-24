@@ -49,7 +49,7 @@ void registerPeersRoute(http::Server& server, HostState& state, ProgressiveDisco
                    .set("name", p.name)
                    .set("dns", p.dns)
                    .set("os", p.os)
-                   .set("url", p.url.empty() ? (p.dns.empty() ? std::string() : ("https://" + p.dns + ":7443")) : p.url)
+                   .set("url", p.url.empty() ? (p.dns.empty() ? std::string() : ("http://" + p.dns + ":7443")) : p.url)
                    .set("deviceType", p.deviceType.empty() ? "laptop" : p.deviceType)
                    .set("available", p.available)
                    .set("canWake", !p.lan.empty())
@@ -170,7 +170,21 @@ bool serve(bool test, std::atomic_bool& quitting, void* fixtureWindow, const cha
     std::atomic_bool directBindPending{false};
     std::unique_ptr<http::Server> directServer;
     std::thread directThread;
+    std::mutex meshServerMutex;
+    std::string meshBoundIp;
+    std::unique_ptr<http::Server> meshServer;
+    std::thread meshThread;
     DirectMdnsAdvertiser directMdns;
+    ProgressiveDiscovery progDisc;
+    auto joinProgDisc = [&] {
+        std::thread toJoin;
+        {
+            std::lock_guard lock(progDisc.mu);
+            progDisc.cv.notify_all();
+            if (progDisc.worker.joinable()) toJoin = std::move(progDisc.worker);
+        }
+        if (toJoin.joinable()) toJoin.join();
+    };
 
     auto& mutex = state.mutex;
     auto& net = state.net;
@@ -204,7 +218,7 @@ bool serve(bool test, std::atomic_bool& quitting, void* fixtureWindow, const cha
                 unsigned long parsed = std::strtoul(authority.c_str() + colon + 1, nullptr, 10);
                 if (parsed > 0 && parsed <= 65535) servePort = static_cast<uint16_t>(parsed);
             }
-            directMdns.start(deviceName(), {}, servePort, {}, "https://" + authority);
+            directMdns.start(deviceName(), {}, servePort, {}, "http://" + authority);
             return;
         }
         if (directOn && directServer && boundDirectPort > 0) {
@@ -219,6 +233,52 @@ bool serve(bool test, std::atomic_bool& quitting, void* fixtureWindow, const cha
     auto syncMdns = [&] {
         std::lock_guard dlock(directServerMutex);
         syncMdnsLocked();
+    };
+
+    auto stopMeshServer = [&] {
+        std::lock_guard mlock(meshServerMutex);
+        if (meshServer) meshServer->stop();
+        if (meshThread.joinable()) meshThread.join();
+        meshServer.reset();
+        meshBoundIp.clear();
+    };
+
+    auto syncMeshServer = [&](const std::string& selfIp) {
+        if (test || options || quitting || selfIp.empty()) {
+            stopMeshServer();
+            return;
+        }
+        std::lock_guard mlock(meshServerMutex);
+        if (meshServer && meshBoundIp == selfIp) return;
+        auto srv = std::make_unique<http::Server>();
+        if (!srv->wsaOk()) {
+            if (meshServer) meshServer->stop();
+            if (meshThread.joinable()) meshThread.join();
+            meshServer.reset();
+            meshBoundIp.clear();
+            return;
+        }
+        registerNetBirdAuth(*srv, state);
+        registerCommonRoutes(*srv, false, state);
+        registerSessionRoutes(*srv, false, state);
+        registerPeersRoute(*srv, state, progDisc, quitting, [&] {
+            if (!test) updaterMgr.checkIfStale(resolvedLanguage(), skippedUpdateVersion());
+        });
+        if (!srv->bind_to_port(selfIp.c_str(), 7443)) {
+            if (meshServer) meshServer->stop();
+            if (meshThread.joinable()) meshThread.join();
+            meshServer.reset();
+            meshBoundIp.clear();
+            return;
+        }
+        if (meshServer) meshServer->stop();
+        if (meshThread.joinable()) meshThread.join();
+        meshServer.reset();
+        http::Server* raw = srv.get();
+        std::thread nextThread([raw] { raw->listen_after_bind(); });
+        meshServer = std::move(srv);
+        meshBoundIp = selfIp;
+        meshThread = std::move(nextThread);
     };
 
     auto refresh = [&] {
@@ -249,12 +309,16 @@ bool serve(bool test, std::atomic_bool& quitting, void* fixtureWindow, const cha
         Tailnet current = std::move(res.net);
         if (!res.ok()) {
             current.authority.clear();
+            current.ip.clear();
+            current.selfIps.clear();
             current.error = res.error;
         }
+        const std::string selfIp = current.ip;
         {
             std::lock_guard lock(mutex);
             net = std::move(current);
         }
+        syncMeshServer(selfIp);
         syncMdns();
     };
     state.available = [test, fixtureWindow, testOutput] {
@@ -452,17 +516,6 @@ bool serve(bool test, std::atomic_bool& quitting, void* fixtureWindow, const cha
         return true;
     };
 
-    ProgressiveDiscovery progDisc;
-    auto joinProgDisc = [&] {
-        std::thread toJoin;
-        {
-            std::lock_guard lock(progDisc.mu);
-            progDisc.cv.notify_all();
-            if (progDisc.worker.joinable()) toJoin = std::move(progDisc.worker);
-        }
-        if (toJoin.joinable()) toJoin.join();
-    };
-
     registerCommonRoutes(server, false, state);
     registerPeersRoute(server, state, progDisc, quitting, [&] {
         if (!test) updaterMgr.checkIfStale(resolvedLanguage(), skippedUpdateVersion());
@@ -654,9 +707,10 @@ bool serve(bool test, std::atomic_bool& quitting, void* fixtureWindow, const cha
     });
     if (options && options->listening) options->listening(state.port);
     server.listen_after_bind();
-    stopDirectServer();
     maintenance.request_stop();
     maintenance.join();
+    stopMeshServer();
+    stopDirectServer();
     directMdns.stop();
     joinProgDisc();
     updaterMgr.setOnStateChanged(nullptr);

@@ -17,10 +17,10 @@ struct ScHandle {
     ~ScHandle() { if (h) CloseServiceHandle(h); }
 };
 
-std::wstring queryTailscaleServiceBinaryPath() {
+std::wstring queryNetBirdServiceBinaryPath() {
     ScHandle scm{OpenSCManagerW(nullptr, nullptr, SC_MANAGER_CONNECT)};
     if (!scm.h) return {};
-    ScHandle svc{OpenServiceW(scm.h, L"Tailscale", SERVICE_QUERY_CONFIG)};
+    ScHandle svc{OpenServiceW(scm.h, L"Netbird", SERVICE_QUERY_CONFIG)};
     if (!svc.h) return {};
     DWORD needed = 0;
     if (QueryServiceConfigW(svc.h, nullptr, 0, &needed) ||
@@ -38,15 +38,26 @@ std::wstring queryTailscaleServiceBinaryPath() {
 std::wstring resolveTailscaleExe() {
     PWSTR programFiles = nullptr;
     if (SUCCEEDED(SHGetKnownFolderPath(FOLDERID_ProgramFiles, 0, nullptr, &programFiles)) && programFiles) {
-        auto exe = fs::join(fs::join(programFiles, L"Tailscale"), L"tailscale.exe");
+        auto exe = fs::join(fs::join(programFiles, L"NetBird"), L"netbird.exe");
         CoTaskMemFree(programFiles);
         if (fs::isRegularFile(exe)) return exe;
     } else if (programFiles) {
         CoTaskMemFree(programFiles);
     }
-    auto exe = tailscaleCliFromServiceBinaryPath(queryTailscaleServiceBinaryPath());
-    if (!exe.empty() && fs::isRegularFile(exe)) return exe;
+    auto svcPath = queryNetBirdServiceBinaryPath();
+    if (!svcPath.empty() && fs::isRegularFile(svcPath)) return svcPath;
+    std::wstring found(MAX_PATH, L'\0');
+    DWORD len = SearchPathW(nullptr, L"netbird.exe", nullptr, DWORD(found.size()), found.data(), nullptr);
+    if (len > 0 && len < found.size()) {
+        found.resize(len);
+        if (fs::isRegularFile(found)) return found;
+    }
     return {};
+}
+
+std::string stripCidr(std::string ip) {
+    if (auto slash = ip.find('/'); slash != std::string::npos) ip.resize(slash);
+    return ip;
 }
 } // namespace
 
@@ -72,7 +83,7 @@ bool tailscale(std::wstring args, std::string& output, std::string& err, Tailnet
     };
     auto exe = resolveTailscaleExe();
     if (exe.empty())
-        return fail(TailnetErrKind::Fatal, "Install Tailscale for Windows");
+        return fail(TailnetErrKind::Fatal, "Install NetBird for Windows");
     SECURITY_ATTRIBUTES sa{sizeof(sa), nullptr, TRUE};
     Handle reader, writer;
     if (!CreatePipe(&reader.h, &writer.h, &sa, 0))
@@ -87,7 +98,7 @@ bool tailscale(std::wstring args, std::string& output, std::string& err, Tailnet
     PROCESS_INFORMATION pi{};
     auto cmd = L"\"" + exe + L"\" " + args;
     if (!CreateProcessW(exe.c_str(), cmd.data(), nullptr, nullptr, TRUE, CREATE_NO_WINDOW, nullptr, nullptr, &si, &pi))
-        return fail(TailnetErrKind::Fatal, "Install Tailscale for Windows");
+        return fail(TailnetErrKind::Fatal, "Install NetBird for Windows");
     Handle proc{pi.hProcess}, thread{pi.hThread};
     CloseHandle(writer.h); writer.h = nullptr;
     auto end = GetTickCount64() + 8000;
@@ -104,13 +115,13 @@ bool tailscale(std::wstring args, std::string& output, std::string& err, Tailnet
         }
         if (GetTickCount64() > end || output.size() > 4 * 1024 * 1024) {
             TerminateProcess(proc.h, 1);
-            return fail(TailnetErrKind::Transient, "Tailscale timed out");
+            return fail(TailnetErrKind::Transient, "NetBird timed out");
         }
     }
     WaitForSingleObject(proc.h, 1000);
     DWORD status = 1;
     GetExitCodeProcess(proc.h, &status);
-    if (status) return fail(TailnetErrKind::Transient, "Tailscale command failed");
+    if (status) return fail(TailnetErrKind::Transient, "NetBird command failed");
     return true;
 }
 
@@ -134,63 +145,48 @@ TailnetResult readTailnet() {
     if (!tailscale(L"status --json", raw, out.error, &out.errKind)) return out;
     auto stateDoc = JsonDoc::parse(raw);
     auto state = stateDoc.root();
-    const std::string backendState = state.isObject() ? state.str("BackendState") : std::string{};
-    if (backendState == "Starting") {
+    const std::string daemonStatus = state.isObject() ? state.str("daemonStatus") : std::string{};
+    if (daemonStatus == "Starting" || daemonStatus == "Connecting") {
         out.errKind = TailnetErrKind::Transient;
-        out.error = "Tailscale is reconnecting...";
+        out.error = "NetBird is reconnecting...";
         return out;
     }
-    if (backendState != "Running") {
+    auto mgmt = state["management"];
+    const bool mgmtConnected = mgmt.boolean("connected", false) ||
+        (!mgmt.isObject() && mgmt.str() == "Connected");
+    if (daemonStatus != "Connected" || !mgmtConnected) {
         out.errKind = TailnetErrKind::Fatal;
-        out.error = "Connect to Tailscale";
+        out.error = "Connect to NetBird";
         return out;
     }
-    auto self = state["Self"];
-    std::string dns = self.str("DNSName");
-    if (dns.ends_with('.')) dns.pop_back();
-    if (dns.empty()) {
+    std::string selfIp = stripCidr(state.str("netbirdIp"));
+    if (selfIp.empty()) {
         out.errKind = TailnetErrKind::Fatal;
-        out.error = "Tailscale DNS unavailable";
+        out.error = "NetBird IPv4 unavailable";
         return out;
     }
-    out.net.authority = dns + ":7443";
-    self["TailscaleIPs"].forEachArray([&](JsonVal item) {
-        auto ip = item.str();
-        if (ip.empty()) return;
-        out.net.selfIps.push_back(ip);
-        if (out.net.ip.empty() && ip.find(':') == std::string::npos) out.net.ip = std::move(ip);
-    });
-    if (out.net.ip.empty()) {
-        out.errKind = TailnetErrKind::Fatal;
-        out.error = "Tailscale IPv4 unavailable";
-        return out;
-    }
-    if (!self.boolean("Online", true)) {
-        out.errKind = TailnetErrKind::Transient;
-        out.error = "Tailscale is reconnecting...";
-        return out;
-    }
-    state["CertDomains"].forEachArray([&](JsonVal item) {
-        auto domain = item.str();
-        if (!domain.empty()) out.net.certDomains.push_back(std::move(domain));
-    });
-    state["Peer"].forEachObject([&](std::string_view, JsonVal node) {
-        auto name = node.str("DNSName");
+    out.net.ip = selfIp;
+    out.net.selfIps.push_back(selfIp);
+    out.net.authority = selfIp + ":7443";
+    state["peers"]["details"].forEachArray([&](JsonVal node) {
+        if (!node.isObject()) return;
+        std::string name = node.str("fqdn");
         if (name.ends_with('.')) name.pop_back();
+        std::string ip = stripCidr(node.str("netbirdIp"));
         TailnetPeer peer;
-        peer.id = node.str("ID");
-        peer.hostName = node.str("HostName");
-        peer.name = resolvePeerDisplayName(peer.hostName, name);
+        peer.id = node.str("publicKey");
+        if (peer.id.empty()) peer.id = ip;
         peer.dns = name;
-        peer.os = node.str("OS");
+        peer.name = resolvePeerDisplayName(peer.hostName, name);
         peer.curAddr = node.str("CurAddr");
         peer.relay = node.str("Relay");
-        peer.lastSeen = node.str("LastSeen");
-        peer.online = node.boolean("Online", false);
+        peer.lastSeen = node.str("lastStatusUpdate");
+        peer.online = true;
         peer.active = node.boolean("Active", false);
-        node["TailscaleIPs"].forEachArray([&](JsonVal ip) {
-            if (ip.isString()) peer.ips.push_back(ip.str());
-        });
+        if (!ip.empty()) peer.ips.push_back(std::move(ip));
+        const std::string connectionType = node.str("connectionType");
+        if (connectionType == "P2P") peer.curAddr = "P2P";
+        else if (connectionType == "Relayed") { peer.relay = "NetBird"; peer.active = true; }
         out.net.peers.push_back(std::move(peer));
     });
     return out;
