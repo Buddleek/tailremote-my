@@ -2039,14 +2039,23 @@ body.touch-mode #viewer:has(#mouseDock:not([hidden]):not(.dock-hidden)) #transfe
 #fileDialog {
   position: fixed;
   inset: 0;
+  left: 0;
+  top: 0;
+  right: 0;
+  bottom: 0;
   z-index: 30;
-  width: 100%;
-  height: 100%;
+  width: 100vw;
+  height: 100dvh;
   max-width: none;
   max-height: none;
   margin: 0;
   padding: 20px;
+  box-sizing: border-box;
+  transform: none;
   border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  overflow: hidden;
   background: rgba(9, 9, 11, 0.62);
   backdrop-filter: blur(10px);
   -webkit-backdrop-filter: blur(10px);
@@ -2057,10 +2066,16 @@ body.touch-mode #viewer:has(#mouseDock:not([hidden]):not(.dock-hidden)) #transfe
 }
 #fileDialog[open] {
   display: flex;
+  animation: fadeIn 0.14s ease-out;
+}
+#fileDialog *,
+#fileDialog *::before,
+#fileDialog *::after {
+  box-sizing: border-box;
 }
 .fbShell {
-  width: min(940px, 100%);
-  height: min(680px, 100%);
+  width: min(980px, calc(100vw - 40px));
+  height: min(700px, calc(100dvh - 40px));
   display: flex;
   flex-direction: column;
   background: rgba(20, 20, 23, 0.96);
@@ -2149,7 +2164,7 @@ body.touch-mode #viewer:has(#mouseDock:not([hidden]):not(.dock-hidden)) #transfe
 .fbCrumbs::-webkit-scrollbar {
   display: none;
 }
-.fbCrumbBtn {
+#fileDialog .fbCrumbBtn {
   padding: 3px 6px;
   border: 0;
   border-radius: 5px;
@@ -2159,11 +2174,11 @@ body.touch-mode #viewer:has(#mouseDock:not([hidden]):not(.dock-hidden)) #transfe
   white-space: nowrap;
   cursor: pointer;
 }
-.fbCrumbBtn:hover {
+#fileDialog .fbCrumbBtn:hover {
   background: rgba(255, 255, 255, 0.08);
   color: #f4f4f5;
 }
-.fbCrumbBtn.current {
+#fileDialog .fbCrumbBtn.current {
   color: #f4f4f5;
   font-weight: 560;
 }
@@ -2244,16 +2259,16 @@ body.touch-mode #viewer:has(#mouseDock:not([hidden]):not(.dock-hidden)) #transfe
   opacity: 0.38;
   cursor: default;
 }
-.fbBtn.fbPrimary {
-  background: rgba(59, 130, 246, 0.24);
-  border-color: rgba(96, 165, 250, 0.48);
+#fileDialog .fbBtn.fbPrimary {
+  background: rgba(59, 130, 246, 0.28);
+  border-color: rgba(96, 165, 250, 0.5);
   color: #eff6ff;
 }
-.fbBtn.fbPrimary:hover:not(:disabled) {
-  background: rgba(59, 130, 246, 0.36);
+#fileDialog .fbBtn.fbPrimary:hover:not(:disabled) {
+  background: rgba(59, 130, 246, 0.4);
 }
-.fbBtn.fbDanger:hover:not(:disabled),
-.fbBtn.fbDanger.active {
+#fileDialog .fbBtn.fbDanger:hover:not(:disabled),
+#fileDialog .fbBtn.fbDanger.active {
   background: rgba(239, 68, 68, 0.24);
   border-color: rgba(248, 113, 113, 0.5);
   color: #fee2e2;
@@ -2299,7 +2314,7 @@ body.touch-mode #viewer:has(#mouseDock:not([hidden]):not(.dock-hidden)) #transfe
   gap: 2px;
   overflow-y: auto;
 }
-.fbRootItem {
+#fileDialog .fbRootItem {
   display: flex;
   align-items: center;
   gap: 8px;
@@ -2312,16 +2327,16 @@ body.touch-mode #viewer:has(#mouseDock:not([hidden]):not(.dock-hidden)) #transfe
   text-align: left;
   cursor: pointer;
 }
-.fbRootItem span {
+#fileDialog .fbRootItem span {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.fbRootItem:hover {
+#fileDialog .fbRootItem:hover {
   background: rgba(255, 255, 255, 0.07);
 }
-.fbRootItem.active {
-  background: rgba(59, 130, 246, 0.2);
+#fileDialog .fbRootItem.active {
+  background: rgba(59, 130, 246, 0.22);
   color: #eff6ff;
   font-weight: 560;
 }
@@ -2377,7 +2392,7 @@ body.touch-mode #viewer:has(#mouseDock:not([hidden]):not(.dock-hidden)) #transfe
   accent-color: #60a5fa;
   cursor: pointer;
 }
-.fbNameBtn {
+#fileDialog .fbNameBtn {
   display: flex;
   align-items: center;
   gap: 8px;
@@ -2390,11 +2405,14 @@ body.touch-mode #viewer:has(#mouseDock:not([hidden]):not(.dock-hidden)) #transfe
   text-align: left;
   cursor: pointer;
 }
-.fbNameBtn svg {
+#fileDialog .fbNameBtn:hover {
+  background: transparent;
+}
+#fileDialog .fbNameBtn svg {
   flex: 0 0 auto;
   color: #93c5fd;
 }
-.fbNameBtn span {
+#fileDialog .fbNameBtn span {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -2415,7 +2433,7 @@ body.touch-mode #viewer:has(#mouseDock:not([hidden]):not(.dock-hidden)) #transfe
   justify-content: flex-end;
   gap: 4px;
 }
-.fbRowAct {
+#fileDialog .fbRowAct {
   width: 26px;
   height: 26px;
   padding: 0;
@@ -2434,11 +2452,11 @@ body.touch-mode #viewer:has(#mouseDock:not([hidden]):not(.dock-hidden)) #transfe
 body.touch-mode .fbRowAct {
   opacity: 1;
 }
-.fbRowAct:hover {
+#fileDialog .fbRowAct:hover {
   background: rgba(255, 255, 255, 0.1);
   color: #f4f4f5;
 }
-.fbRowAct.fbRowDanger:hover {
+#fileDialog .fbRowAct.fbRowDanger:hover {
   background: rgba(239, 68, 68, 0.22);
   color: #fca5a5;
 }
@@ -2489,6 +2507,10 @@ body.touch-mode .fbRowAct {
 @media (max-width: 720px) {
   #fileDialog {
     padding: 8px;
+  }
+  .fbShell {
+    width: calc(100vw - 16px);
+    height: calc(100dvh - 16px);
   }
   .fbBody {
     flex-direction: column;
